@@ -59,14 +59,14 @@ export default function EntryDetailScreen() {
             onPress={() => router.push('/entry/create')}
             activeOpacity={0.7}
           >
-            <Text style={styles.actionEmoji}>✏️</Text>
+            <Text style={styles.actionEmoji}>✎</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.circleButton}
             onPress={handleDelete}
             activeOpacity={0.7}
           >
-            <Text style={styles.actionEmoji}>🗑️</Text>
+            <Text style={styles.actionEmoji}>✕</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -91,15 +91,15 @@ export default function EntryDetailScreen() {
           <Text style={styles.entryTitle}>{entry.title}</Text>
 
           {/* Location Badge */}
-          <Text style={styles.locationText}>📍 {entry.location}</Text>
+          <Text style={styles.locationText}>· {entry.location}</Text>
 
           <View style={styles.divider} />
 
-          {/* Attached Photo Card (Footnotes aesthetic) */}
+          {/* Attached Photo Card */}
           {entry.imagePlaceholder && (
             <View style={styles.photoContainer}>
               <View style={styles.photoBox}>
-                <Text style={styles.photoEmoji}>📷</Text>
+                <Text style={styles.photoEmoji}>[ photo ]</Text>
                 <Text style={styles.photoText}>Attached Memory</Text>
               </View>
             </View>

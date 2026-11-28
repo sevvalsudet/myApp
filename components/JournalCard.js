@@ -28,7 +28,7 @@ export default function JournalCard({ entry, onPress }) {
           {entry.title || 'Untitled Entry'}
         </Text>
         {entry.imageUri ? (
-          <Text style={styles.photoIndicator}>📷</Text>
+          <Text style={styles.photoIndicator}>[photo]</Text>
         ) : null}
       </View>
 

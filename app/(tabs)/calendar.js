@@ -61,7 +61,7 @@ export default function CalendarScreen() {
         {/* Top Header */}
         <View style={styles.header}>
           <TouchableOpacity style={styles.headerIcon}>
-            <Text style={styles.headerEmoji}>🌿</Text>
+            <Text style={styles.headerEmoji}>‹</Text>
           </TouchableOpacity>
 
           <View style={styles.headerTitleBox}>
@@ -76,7 +76,7 @@ export default function CalendarScreen() {
             style={styles.headerIcon}
             onPress={() => router.push('/entry/create')}
           >
-            <Text style={styles.headerEmoji}>📷</Text>
+            <Text style={styles.headerEmoji}>+</Text>
           </TouchableOpacity>
         </View>
 
@@ -136,7 +136,7 @@ export default function CalendarScreen() {
             <View>
               <Text style={styles.dayDetailSnippet}>
                 {selectedDay === 28
-                  ? '“derse gitmedim ve istediğim kadar uyudum, kitap okudum, biraz çalıştım...”'
+                  ? '“Stayed in today, brewed warm coffee, and sketched quietly by the window...”'
                   : '“A quiet day with gentle thoughts and rain tapping on the window...”'}
               </Text>
               <TouchableOpacity

@@ -36,7 +36,7 @@ export default function JournalScreen() {
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <View style={styles.notebookIconBox}>
-            <Text style={styles.notebookIcon}>📖</Text>
+            <Text style={styles.notebookIcon}>≡</Text>
           </View>
           <View>
             <View style={styles.notebookTitleRow}>
@@ -49,7 +49,7 @@ export default function JournalScreen() {
 
         <View style={styles.headerRight}>
           <TouchableOpacity style={styles.iconCircle}>
-            <Text style={styles.iconText}>📑</Text>
+            <Text style={styles.iconText}>⊞</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.iconCircle}>
             <Text style={styles.iconText}>···</Text>
@@ -115,11 +115,11 @@ export default function JournalScreen() {
             <View style={styles.noteCard}>
               <Text style={styles.noteTitle}>{entry.title}</Text>
 
-              {/* Photo Preview Container (Inspired by Footnotes sample photo) */}
+              {/* Photo Preview Container */}
               {entry.imagePlaceholder && (
                 <View style={styles.imageCardPlaceholder}>
                   <View style={styles.photoOverlay}>
-                    <Text style={styles.photoIcon}>📷</Text>
+                    <Text style={styles.photoIcon}>[ photo ]</Text>
                     <Text style={styles.photoCaption}>memory captured</Text>
                   </View>
                 </View>
@@ -131,7 +131,7 @@ export default function JournalScreen() {
               {/* Note Card Bottom Action Row */}
               <View style={styles.cardActions}>
                 <TouchableOpacity style={styles.smallAction}>
-                  <Text style={styles.smallActionIcon}>🔖</Text>
+                  <Text style={styles.smallActionIcon}>★</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.smallAction}>
                   <Text style={styles.smallActionIcon}>↗</Text>
@@ -152,12 +152,12 @@ export default function JournalScreen() {
           onPress={() => router.push('/entry/create')}
           activeOpacity={0.85}
         >
-          <Text style={styles.newNoteIcon}>✏️</Text>
+          <Text style={styles.newNoteIcon}>+</Text>
           <Text style={styles.newNoteText}>new note</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.searchCircle} activeOpacity={0.8}>
-          <Text style={styles.searchIcon}>🔍</Text>
+          <Text style={styles.searchIcon}>Q</Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>

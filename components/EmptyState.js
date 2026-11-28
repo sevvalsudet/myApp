@@ -9,7 +9,7 @@ import { Colors } from '../constants/colors';
  * @param {string} description - Secondary description text
  */
 export default function EmptyState({
-  icon = '📓',
+  icon = '—',
   message = 'No Entries Yet',
   description = 'Tap the button below to write your first journal entry.',
 }) {

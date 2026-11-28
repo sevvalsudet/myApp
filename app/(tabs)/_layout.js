@@ -1,10 +1,11 @@
 import { Tabs } from 'expo-router';
-import { Text, StyleSheet, Platform } from 'react-native';
+import { Text, StyleSheet, Platform, View } from 'react-native';
 import { Colors } from '../../constants/colors';
 
 /**
  * Bottom Tab Navigator
  * 4 Tabs: Home, Journal, Notebooks, Calendar
+ * Uses flat, minimalist, monochrome symbols instead of emojis.
  */
 export default function TabLayout() {
   return (
@@ -25,7 +26,7 @@ export default function TabLayout() {
           tabBarLabel: 'Home',
           tabBarIcon: ({ focused }) => (
             <Text style={[styles.tabIcon, focused && styles.activeTabIcon]}>
-              {focused ? '🏠' : '🛖'}
+              ⌂
             </Text>
           ),
         }}
@@ -39,7 +40,7 @@ export default function TabLayout() {
           tabBarLabel: 'Journal',
           tabBarIcon: ({ focused }) => (
             <Text style={[styles.tabIcon, focused && styles.activeTabIcon]}>
-              {focused ? '📖' : '📓'}
+              ≡
             </Text>
           ),
         }}
@@ -53,7 +54,7 @@ export default function TabLayout() {
           tabBarLabel: 'Notebooks',
           tabBarIcon: ({ focused }) => (
             <Text style={[styles.tabIcon, focused && styles.activeTabIcon]}>
-              📚
+              ☵
             </Text>
           ),
         }}
@@ -67,7 +68,7 @@ export default function TabLayout() {
           tabBarLabel: 'Calendar',
           tabBarIcon: ({ focused }) => (
             <Text style={[styles.tabIcon, focused && styles.activeTabIcon]}>
-              🗓️
+              ▦
             </Text>
           ),
         }}
@@ -93,14 +94,17 @@ const styles = StyleSheet.create({
   tabBarLabel: {
     fontSize: 11,
     fontWeight: '600',
+    fontFamily: 'Courier',
     marginTop: 2,
   },
   tabIcon: {
-    fontSize: 18,
-    opacity: 0.7,
+    fontSize: 22,
+    color: Colors.textMuted,
+    lineHeight: 24,
   },
   activeTabIcon: {
-    opacity: 1,
+    color: Colors.primaryDark,
+    fontWeight: 'bold',
     transform: [{ scale: 1.1 }],
   },
 });

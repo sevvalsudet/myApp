@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -14,26 +14,77 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Colors } from '../../constants/colors';
 
+// Available notebooks
+const NOTEBOOKS = [
+  'daily things',
+  'i dont know',
+  'movie / book',
+  'travel & thoughts',
+];
+
+// Moods with expressive faces/emojis as requested
+const MOODS = [
+  { id: 'calm', emoji: '☁️', face: '˘◡˘', label: 'calm' },
+  { id: 'happy', emoji: '✨', face: '◠‿◠', label: 'happy' },
+  { id: 'sleepy', emoji: '🌙', face: '—‿—', label: 'sleepy' },
+  { id: 'thoughtful', emoji: '☕', face: '•‿•', label: 'thoughtful' },
+  { id: 'peaceful', emoji: '🌿', face: 'ᵕ̈', label: 'peaceful' },
+  { id: 'tired', emoji: '🕯️', face: '·_·', label: 'tired' },
+];
+
 /**
- * 5. New Entry Screen
- * Directly inspired by the Footnotes editor screenshot
+ * New Entry Screen
+ * Allows users to write a personal journal entry with optional highlights.
  */
 export default function CreateEntryScreen() {
   const router = useRouter();
 
-  // Local state for basic input management
+  // Form input states
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
-  const [showTitleInput, setShowTitleInput] = useState(false);
-  const [notebook, setNotebook] = useState('daily things');
+  const [selectedNotebook, setSelectedNotebook] = useState('daily things');
+  const [selectedMood, setSelectedMood] = useState('calm');
   const [hasPhoto, setHasPhoto] = useState(false);
 
+  // Optional daily highlights states
+  const [song, setSong] = useState('');
+  const [movie, setMovie] = useState('');
+  const [quote, setQuote] = useState('');
+  const [showHighlights, setShowHighlights] = useState(false);
+
+  // Automatically formatted date and time
+  const [formattedDate, setFormattedDate] = useState('');
+  const [formattedTime, setFormattedTime] = useState('');
+
+  useEffect(() => {
+    const now = new Date();
+
+    const dateStr = now.toLocaleDateString('en-GB', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+
+    const timeStr = now.toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+    setFormattedDate(dateStr);
+    setFormattedTime(timeStr);
+  }, []);
+
   const handleSave = () => {
-    // Basic navigation feedback without SQLite (as requested)
     Alert.alert(
-      'Fragment Created 📓',
-      'Your entry UI flow is working! (Database persistence will be connected in the next step)',
-      [{ text: 'OK', onPress: () => router.back() }]
+      'Entry Recorded',
+      'Your journal entry has been captured! (Local SQLite storage will be connected in the database phase)',
+      [
+        {
+          text: 'OK',
+          onPress: () => router.back(),
+        },
+      ]
     );
   };
 
@@ -42,121 +93,246 @@ export default function CreateEntryScreen() {
       <KeyboardAvoidingView
         style={styles.keyboardContainer}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
       >
-        {/* Top Header Bar */}
-        <View style={styles.header}>
-          {/* Back Button */}
+        {/* Top Navigation Bar - Clean, flat monochrome symbols */}
+        <View style={styles.navBar}>
           <TouchableOpacity
-            style={styles.circleButton}
+            style={styles.backButton}
             onPress={() => router.back()}
             activeOpacity={0.7}
           >
-            <Text style={styles.backArrow}>‹</Text>
+            <Text style={styles.backButtonText}>‹</Text>
           </TouchableOpacity>
 
-          {/* Center Notebook & Timestamp Info */}
-          <View style={styles.centerHeader}>
-            <TouchableOpacity style={styles.notebookSelector} activeOpacity={0.7}>
-              <Text style={styles.notebookName}>{notebook}</Text>
-              <Text style={styles.dropdownChevron}>▾</Text>
-            </TouchableOpacity>
-            <Text style={styles.timeLocationText}>13:23 · pendik</Text>
+          <View style={styles.navCenter}>
+            <Text style={styles.navTitle}>New Entry</Text>
+            <Text style={styles.navSubtitle}>
+              {formattedDate ? `${formattedDate} · ${formattedTime}` : ''}
+            </Text>
           </View>
 
-          {/* Camera Button */}
           <TouchableOpacity
-            style={styles.circleButton}
-            onPress={() => setHasPhoto(!hasPhoto)}
-            activeOpacity={0.7}
+            style={styles.saveHeaderButton}
+            onPress={handleSave}
+            activeOpacity={0.8}
           >
-            <Text style={styles.cameraIcon}>📷</Text>
+            <Text style={styles.saveHeaderText}>Save</Text>
           </TouchableOpacity>
         </View>
 
-        {/* Main Writing Canvas (Rounded Card) */}
+        {/* Scrollable Writing Canvas */}
         <ScrollView
-          contentContainerStyle={styles.canvasScroll}
-          showsVerticalScrollIndicator={false}
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          <View style={styles.canvasCard}>
-            {/* Title Section */}
-            {showTitleInput ? (
-              <TextInput
-                style={styles.titleInput}
-                placeholder="Enter title..."
-                placeholderTextColor={Colors.textMuted}
-                value={title}
-                onChangeText={setTitle}
-                autoFocus
-              />
-            ) : (
-              <TouchableOpacity
-                style={styles.addTitleBadge}
-                onPress={() => setShowTitleInput(true)}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.addTitleText}>
-                  {title ? title : '+ add title'}
-                </Text>
-              </TouchableOpacity>
-            )}
+          {/* Notebook Selector */}
+          <View style={styles.sectionBlock}>
+            <Text style={styles.sectionLabel}>Notebook</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.selectorRow}
+            >
+              {NOTEBOOKS.map((nb) => {
+                const isSelected = selectedNotebook === nb;
+                return (
+                  <TouchableOpacity
+                    key={nb}
+                    style={[
+                      styles.selectorPill,
+                      isSelected && styles.selectedSelectorPill,
+                    ]}
+                    onPress={() => setSelectedNotebook(nb)}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={[
+                        styles.selectorPillText,
+                        isSelected && styles.selectedSelectorPillText,
+                      ]}
+                    >
+                      {nb}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
 
-            {/* Optional Photo Attachment Preview */}
+          {/* Mood Selector - Retains expressive faces & emojis as requested */}
+          <View style={styles.sectionBlock}>
+            <Text style={styles.sectionLabel}>Mood (Optional)</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.selectorRow}
+            >
+              {MOODS.map((m) => {
+                const isSelected = selectedMood === m.id;
+                return (
+                  <TouchableOpacity
+                    key={m.id}
+                    style={[
+                      styles.moodPill,
+                      isSelected && styles.selectedMoodPill,
+                    ]}
+                    onPress={() => setSelectedMood(m.id)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.moodEmoji}>{m.emoji}</Text>
+                    <Text
+                      style={[
+                        styles.moodLabel,
+                        isSelected && styles.selectedMoodLabel,
+                      ]}
+                    >
+                      {m.face} {m.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+
+          {/* Main Card: Title & Memory Content Canvas */}
+          <View style={styles.paperCard}>
+            {/* Title Input */}
+            <TextInput
+              style={styles.titleInput}
+              placeholder="Title (optional)..."
+              placeholderTextColor={Colors.textMuted}
+              value={title}
+              onChangeText={setTitle}
+              maxLength={80}
+            />
+
+            <View style={styles.cardDivider} />
+
+            {/* Photo Attachment Placeholder */}
             {hasPhoto && (
-              <View style={styles.attachedPhotoCard}>
-                <Text style={styles.attachedPhotoEmoji}>📷</Text>
-                <Text style={styles.attachedPhotoText}>
-                  Sample Photo Attached (Tap camera to toggle)
-                </Text>
+              <View style={styles.photoAttachmentBox}>
+                <View style={styles.photoThumbPlaceholder}>
+                  <Text style={styles.photoThumbSymbol}>[ photo ]</Text>
+                </View>
+                <View style={styles.photoInfo}>
+                  <Text style={styles.photoTitle}>Memory photo attached</Text>
+                  <Text style={styles.photoSub}>Ready to be saved locally</Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.removePhotoBtn}
+                  onPress={() => setHasPhoto(false)}
+                >
+                  <Text style={styles.removePhotoText}>✕</Text>
+                </TouchableOpacity>
               </View>
             )}
 
             {/* Main Content Area */}
             <TextInput
-              style={styles.bodyInput}
-              placeholder="what's here right now?"
+              style={styles.mainTextArea}
+              placeholder="Write your memories, thoughts, reflections..."
               placeholderTextColor={Colors.textMuted}
               multiline
               textAlignVertical="top"
               value={content}
               onChangeText={setContent}
+              scrollEnabled={false}
             />
-          </View>
-        </ScrollView>
 
-        {/* Bottom Formatting & Attachment Toolbar */}
-        <View style={styles.bottomToolbar}>
-          <View style={styles.toolIconsRow}>
-            <TouchableOpacity style={styles.toolIconBtn}>
-              <Text style={styles.toolIcon}>🎙️</Text>
-            </TouchableOpacity>
+            {/* Bottom Card Actions: Add Photo & Word Count */}
+            <View style={styles.cardBottomBar}>
+              <TouchableOpacity
+                style={[
+                  styles.addPhotoPill,
+                  hasPhoto && styles.addPhotoPillActive,
+                ]}
+                onPress={() => setHasPhoto(!hasPhoto)}
+                activeOpacity={0.7}
+              >
+                <Text
+                  style={[
+                    styles.addPhotoPillText,
+                    hasPhoto && styles.addPhotoPillTextActive,
+                  ]}
+                >
+                  {hasPhoto ? '✓ photo attached' : '+ add photo'}
+                </Text>
+              </TouchableOpacity>
+
+              <Text style={styles.characterCount}>
+                {content.length > 0 ? `${content.length} chars` : ''}
+              </Text>
+            </View>
+          </View>
+
+          {/* Optional Daily Highlights Section */}
+          <View style={styles.highlightsContainer}>
             <TouchableOpacity
-              style={styles.toolIconBtn}
-              onPress={() => setHasPhoto(!hasPhoto)}
+              style={styles.highlightsToggleHeader}
+              onPress={() => setShowHighlights(!showHighlights)}
+              activeOpacity={0.7}
             >
-              <Text style={styles.toolIcon}>🖼️</Text>
+              <Text style={styles.highlightsToggleTitle}>
+                Daily Highlights (Optional)
+              </Text>
+              <Text style={styles.highlightsToggleSymbol}>
+                {showHighlights ? '−' : '+'}
+              </Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.toolIconBtn}>
-              <Text style={styles.toolIcon}>🔲</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.toolIconBtn}>
-              <Text style={styles.toolIcon}>🎵</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.toolIconBtn}>
-              <Text style={styles.toolIcon}>🔗</Text>
-            </TouchableOpacity>
+
+            {showHighlights && (
+              <View style={styles.highlightsBody}>
+                {/* Song of the Day */}
+                <View style={styles.highlightRow}>
+                  <Text style={styles.highlightTag}>song</Text>
+                  <TextInput
+                    style={styles.highlightInput}
+                    placeholder="Song of the day / artist..."
+                    placeholderTextColor={Colors.textMuted}
+                    value={song}
+                    onChangeText={setSong}
+                  />
+                </View>
+
+                {/* Movie of the Day */}
+                <View style={styles.highlightRow}>
+                  <Text style={styles.highlightTag}>movie</Text>
+                  <TextInput
+                    style={styles.highlightInput}
+                    placeholder="Movie, show or episode..."
+                    placeholderTextColor={Colors.textMuted}
+                    value={movie}
+                    onChangeText={setMovie}
+                  />
+                </View>
+
+                {/* Quote of the Day */}
+                <View style={styles.highlightRow}>
+                  <Text style={styles.highlightTag}>quote</Text>
+                  <TextInput
+                    style={styles.highlightInput}
+                    placeholder="Memorable quote or thought..."
+                    placeholderTextColor={Colors.textMuted}
+                    value={quote}
+                    onChangeText={setQuote}
+                  />
+                </View>
+              </View>
+            )}
           </View>
 
-          {/* Save / Checkmark Button */}
+          {/* Bottom Save Action Button */}
           <TouchableOpacity
-            style={styles.saveCheckButton}
+            style={styles.primarySaveButton}
             onPress={handleSave}
-            activeOpacity={0.8}
+            activeOpacity={0.85}
           >
-            <Text style={styles.checkIcon}>✓</Text>
+            <Text style={styles.primarySaveButtonText}>Save Entry</Text>
           </TouchableOpacity>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -170,163 +346,318 @@ const styles = StyleSheet.create({
   keyboardContainer: {
     flex: 1,
   },
-  header: {
+  navBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: 18,
     paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderSubtle,
+    backgroundColor: Colors.background,
   },
-  circleButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: Colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
     borderWidth: 1,
     borderColor: Colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  backArrow: {
-    fontSize: 26,
+  backButtonText: {
+    fontSize: 24,
     color: Colors.text,
-    lineHeight: 28,
+    lineHeight: 26,
   },
-  cameraIcon: {
-    fontSize: 18,
-  },
-  centerHeader: {
+  navCenter: {
     alignItems: 'center',
   },
-  notebookSelector: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  notebookName: {
+  navTitle: {
     fontSize: 16,
     fontWeight: '700',
     color: Colors.text,
     fontFamily: 'Courier',
   },
-  dropdownChevron: {
-    fontSize: 12,
+  navSubtitle: {
+    fontSize: 11,
     color: Colors.textSecondary,
-  },
-  timeLocationText: {
-    fontSize: 12,
-    color: Colors.textMuted,
     fontFamily: 'Courier',
     marginTop: 2,
-    textDecorationLine: 'underline',
   },
-  canvasScroll: {
+  saveHeaderButton: {
+    backgroundColor: Colors.primary,
     paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 20,
-    flexGrow: 1,
+    paddingVertical: 8,
+    borderRadius: 18,
   },
-  canvasCard: {
+  saveHeaderText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '600',
+    fontFamily: 'Courier',
+  },
+  scrollView: {
     flex: 1,
-    minHeight: 460,
-    backgroundColor: Colors.surface,
-    borderRadius: 24,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowOffset: { width: 0, height: 3 },
-    shadowRadius: 10,
   },
-  addTitleBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: Colors.accentPill,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 16,
+  scrollContent: {
+    paddingHorizontal: 18,
+    paddingTop: 16,
+    paddingBottom: 50,
+  },
+  sectionBlock: {
     marginBottom: 16,
   },
-  addTitleText: {
-    fontSize: 13,
+  sectionLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+    fontFamily: 'Courier',
+    marginBottom: 8,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  selectorRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingVertical: 2,
+  },
+  selectorPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 16,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  selectedSelectorPill: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  selectorPillText: {
+    fontSize: 12,
     color: Colors.textSecondary,
     fontFamily: 'Courier',
     fontWeight: '600',
   },
-  titleInput: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: Colors.text,
-    fontFamily: 'Courier',
-    marginBottom: 16,
-    paddingBottom: 4,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+  selectedSelectorPillText: {
+    color: '#FFFFFF',
   },
-  attachedPhotoCard: {
+  moodPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.surfaceWarm,
-    padding: 12,
-    borderRadius: 12,
-    marginBottom: 14,
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: Colors.border,
-    gap: 10,
   },
-  attachedPhotoEmoji: {
-    fontSize: 20,
+  selectedMoodPill: {
+    backgroundColor: Colors.accentPill,
+    borderColor: Colors.primary,
   },
-  attachedPhotoText: {
+  moodEmoji: {
+    fontSize: 14,
+  },
+  moodLabel: {
     fontSize: 12,
     color: Colors.textSecondary,
     fontFamily: 'Courier',
   },
-  bodyInput: {
+  selectedMoodLabel: {
+    color: Colors.primaryDark,
+    fontWeight: '700',
+  },
+  paperCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: 20,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    minHeight: 300,
+    marginBottom: 20,
+    shadowColor: '#000',
+    shadowOpacity: 0.03,
+    shadowOffset: { width: 0, height: 3 },
+    shadowRadius: 8,
+  },
+  titleInput: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: Colors.text,
+    fontFamily: 'Courier',
+    paddingVertical: 4,
+  },
+  cardDivider: {
+    height: 1,
+    backgroundColor: Colors.borderSubtle,
+    marginVertical: 12,
+  },
+  photoAttachmentBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.surfaceWarm,
+    padding: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    marginBottom: 12,
+  },
+  photoThumbPlaceholder: {
+    width: 60,
+    height: 44,
+    borderRadius: 6,
+    backgroundColor: Colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  photoThumbSymbol: {
+    fontSize: 10,
+    color: Colors.textSecondary,
+    fontFamily: 'Courier',
+  },
+  photoInfo: {
     flex: 1,
+  },
+  photoTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.text,
+    fontFamily: 'Courier',
+  },
+  photoSub: {
+    fontSize: 10,
+    color: Colors.textMuted,
+    fontFamily: 'Courier',
+    marginTop: 2,
+  },
+  removePhotoBtn: {
+    padding: 8,
+  },
+  removePhotoText: {
+    fontSize: 14,
+    color: Colors.textSecondary,
+  },
+  mainTextArea: {
     fontSize: 15,
     color: Colors.text,
     fontFamily: 'Courier',
     lineHeight: 24,
+    minHeight: 180,
     paddingTop: 4,
   },
-  bottomToolbar: {
+  cardBottomBar: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    alignItems: 'center',
+    marginTop: 12,
+    paddingTop: 10,
     borderTopWidth: 1,
     borderTopColor: Colors.borderSubtle,
-    backgroundColor: Colors.background,
   },
-  toolIconsRow: {
+  addPhotoPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+    backgroundColor: Colors.surfaceWarm,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  addPhotoPillActive: {
+    backgroundColor: Colors.accentPill,
+    borderColor: Colors.primary,
+  },
+  addPhotoPillText: {
+    fontSize: 11,
+    color: Colors.textSecondary,
+    fontFamily: 'Courier',
+    fontWeight: '600',
+  },
+  addPhotoPillTextActive: {
+    color: Colors.primaryDark,
+  },
+  characterCount: {
+    fontSize: 11,
+    color: Colors.textMuted,
+    fontFamily: 'Courier',
+  },
+  highlightsContainer: {
+    backgroundColor: Colors.surfaceWarm,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: 16,
+    marginBottom: 20,
+  },
+  highlightsToggleHeader: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 16,
   },
-  toolIconBtn: {
-    padding: 6,
+  highlightsToggleTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.text,
+    fontFamily: 'Courier',
   },
-  toolIcon: {
+  highlightsToggleSymbol: {
     fontSize: 18,
     color: Colors.textSecondary,
+    fontWeight: '600',
   },
-  saveCheckButton: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: Colors.primary, // Warm chocolate brown button from Footnotes screenshot
+  highlightsBody: {
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+    gap: 12,
+  },
+  highlightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingHorizontal: 10,
+  },
+  highlightTag: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.primary,
+    fontFamily: 'Courier',
+    width: 48,
+    textTransform: 'uppercase',
+  },
+  highlightInput: {
+    flex: 1,
+    fontSize: 13,
+    color: Colors.text,
+    fontFamily: 'Courier',
+    paddingVertical: 10,
+  },
+  primarySaveButton: {
+    backgroundColor: Colors.primary,
+    borderRadius: 28,
+    paddingVertical: 15,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: Colors.primaryDark,
-    shadowOpacity: 0.2,
-    shadowOffset: { width: 0, height: 3 },
-    shadowRadius: 6,
+    shadowOpacity: 0.15,
+    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: 8,
+    marginTop: 4,
+    marginBottom: 20,
   },
-  checkIcon: {
+  primarySaveButtonText: {
     color: '#FFFFFF',
-    fontSize: 20,
-    fontWeight: 'bold',
+    fontSize: 15,
+    fontWeight: '700',
+    fontFamily: 'Courier',
+    letterSpacing: 0.5,
   },
 });

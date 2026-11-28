@@ -89,13 +89,13 @@ export default function NotebooksScreen() {
       >
         {/* Top Header */}
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>footnotes</Text>
+          <Text style={styles.headerTitle}>notebooks</Text>
           <View style={styles.headerRight}>
             <TouchableOpacity style={styles.headerIcon}>
-              <Text style={styles.headerEmoji}>🔔</Text>
+              <Text style={styles.headerEmoji}>•</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.headerIcon}>
-              <Text style={styles.headerEmoji}>⚙️</Text>
+              <Text style={styles.headerEmoji}>*</Text>
             </TouchableOpacity>
           </View>
         </View>

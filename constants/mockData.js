@@ -38,7 +38,7 @@ export const MOCK_MOODS = [
   { id: 'calm', label: 'Calm', emoji: '☁️', face: '˘◡˘', color: '#D1E5F8' },
   { id: 'happy', label: 'Happy', emoji: '✨', face: '◠‿◠', color: '#FDE5B5' },
   { id: 'sleepy', label: 'Sleepy', emoji: '🌙', face: '—‿—', color: '#E7DBF8' },
-  { id: 'thoughtful', label: 'Thinking', emoji: '☕', face: '•‿•', color: '#D3EBD5' },
+  { id: 'thoughtful', label: 'Thoughtful', emoji: '☕', face: '•‿•', color: '#D3EBD5' },
   { id: 'tired', label: 'Tired', emoji: '🕯️', face: '·_·', color: '#F9D4BE' },
   { id: 'peaceful', label: 'Peaceful', emoji: '🌿', face: 'ᵕ̈', color: '#D9D5D0' },
 ];
@@ -55,7 +55,7 @@ export const MOCK_ENTRIES = [
     mood: 'calm',
     imagePlaceholder: true,
     content:
-      'derse gitmedim ve istediğim kadar uyudum, kitap okudum, biraz çalıştım, film izledim ve küçük bir çizim yaptım. güzel sakin bir gün olmuş. sonucun ne olduğundan önemsiz çizim falan yapmanın kortizolü düşürdüğünü söyleyen bir video görüp bugün biraz yazmaya ve çizim yapmaya karar vermiştim. daha çok yapmalıyım. gerçekten iyi geliyor.',
+      'Stayed in today, brewed warm coffee, and sketched quietly by the window. A gentle, peaceful day with no rush.',
   },
   {
     id: '2',
