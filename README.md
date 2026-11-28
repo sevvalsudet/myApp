@@ -29,13 +29,18 @@ Developed as a Final Project for the **Mobile Application Development** universi
 myApp/
 ├── app/                  # Expo Router file-based screens and layouts
 │   ├── _layout.js        # Root navigation stack configuration
-│   └── index.js          # Main entry screen
+│   ├── (tabs)/           # Bottom tab screens
+│   │   ├── _layout.js    # Tab bar configuration (Journal & About)
+│   │   ├── index.js      # Journal timeline screen
+│   │   └── about.js      # About / Project info screen
+│   └── entry/            # Entry creation & detail flows
+│       ├── create.js     # New entry form screen
+│       └── [id].js       # View & edit entry screen
+├── components/           # Reusable UI components (CustomButton, JournalCard, EmptyState)
+├── constants/            # Theme, colors and styling constants
+├── database/             # SQLite database operations & schema (db.js)
+├── utils/                # Helper utilities (dateUtils, fileUtils)
 ├── assets/               # Static assets (app icon, splash images)
-├── src/                  # Modular source code
-│   ├── components/       # Reusable UI components (buttons, cards, headers)
-│   ├── constants/        # Application constants, theme & colors
-│   ├── database/         # SQLite database schema, helpers & queries
-│   └── utils/            # Helper utilities (date formatting, file system)
 ├── app.json              # Expo application configuration
 ├── package.json          # Project metadata and installed dependencies
 └── README.md             # Project documentation
