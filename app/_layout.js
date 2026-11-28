@@ -2,8 +2,8 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 /**
- * Root Layout Navigator
- * Sets up global status bar and stack navigation for the application
+ * Root Stack Navigator
+ * Hosts the bottom tab navigator and the standalone modal screens (Create & Detail)
  */
 export default function RootLayout() {
   return (
@@ -11,40 +11,29 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <Stack
         screenOptions={{
-          headerStyle: {
-            backgroundColor: '#FFFFFF',
-          },
-          headerTintColor: '#1A1A1A',
-          headerTitleStyle: {
-            fontWeight: '600',
-          },
+          headerShown: false,
           contentStyle: {
-            backgroundColor: '#F8F9FA',
+            backgroundColor: '#F7F4EB',
           },
         }}
       >
-        {/* Main Tabs Screen */}
-        <Stack.Screen
-          name="(tabs)"
-          options={{
-            headerShown: false,
-          }}
-        />
+        {/* Main 4-Tab Navigator */}
+        <Stack.Screen name="(tabs)" />
 
-        {/* Create Entry Screen (Modal presentation) */}
+        {/* New Entry Screen (Slide up / modal animation) */}
         <Stack.Screen
           name="entry/create"
           options={{
-            title: 'New Entry',
             presentation: 'modal',
+            animation: 'slide_from_bottom',
           }}
         />
 
-        {/* View / Edit Entry Screen */}
+        {/* Entry Detail Screen */}
         <Stack.Screen
           name="entry/[id]"
           options={{
-            title: 'Journal Entry',
+            animation: 'slide_from_right',
           }}
         />
       </Stack>

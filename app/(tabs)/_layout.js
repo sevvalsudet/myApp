@@ -1,46 +1,106 @@
 import { Tabs } from 'expo-router';
-import { Text } from 'react-native';
+import { Text, StyleSheet, Platform } from 'react-native';
 import { Colors } from '../../constants/colors';
 
 /**
- * Tab Navigation Layout
- * Configures the bottom tab bar between Journal and About screens
+ * Bottom Tab Navigator
+ * 4 Tabs: Home, Journal, Notebooks, Calendar
  */
 export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors.primary,
-        tabBarInactiveTintColor: Colors.textSecondary,
-        tabBarStyle: {
-          backgroundColor: '#FFFFFF',
-          borderTopColor: Colors.border,
-        },
-        headerStyle: {
-          backgroundColor: '#FFFFFF',
-        },
-        headerTintColor: Colors.text,
-        headerTitleStyle: {
-          fontWeight: '600',
-        },
+        headerShown: false,
+        tabBarActiveTintColor: Colors.primaryDark,
+        tabBarInactiveTintColor: Colors.textMuted,
+        tabBarStyle: styles.tabBar,
+        tabBarLabelStyle: styles.tabBarLabel,
       }}
     >
+      {/* 1. Home Tab */}
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Fragments',
-          tabBarLabel: 'Journal',
-          tabBarIcon: () => <Text style={{ fontSize: 18 }}>📓</Text>,
+          title: 'Home',
+          tabBarLabel: 'Home',
+          tabBarIcon: ({ focused }) => (
+            <Text style={[styles.tabIcon, focused && styles.activeTabIcon]}>
+              {focused ? '🏠' : '🛖'}
+            </Text>
+          ),
         }}
       />
+
+      {/* 2. Journal Tab */}
       <Tabs.Screen
-        name="about"
+        name="journal"
         options={{
-          title: 'About',
-          tabBarLabel: 'About',
-          tabBarIcon: () => <Text style={{ fontSize: 18 }}>ℹ️</Text>,
+          title: 'Journal',
+          tabBarLabel: 'Journal',
+          tabBarIcon: ({ focused }) => (
+            <Text style={[styles.tabIcon, focused && styles.activeTabIcon]}>
+              {focused ? '📖' : '📓'}
+            </Text>
+          ),
+        }}
+      />
+
+      {/* 3. Notebooks Tab */}
+      <Tabs.Screen
+        name="notebooks"
+        options={{
+          title: 'Notebooks',
+          tabBarLabel: 'Notebooks',
+          tabBarIcon: ({ focused }) => (
+            <Text style={[styles.tabIcon, focused && styles.activeTabIcon]}>
+              📚
+            </Text>
+          ),
+        }}
+      />
+
+      {/* 4. Calendar Tab */}
+      <Tabs.Screen
+        name="calendar"
+        options={{
+          title: 'Calendar',
+          tabBarLabel: 'Calendar',
+          tabBarIcon: ({ focused }) => (
+            <Text style={[styles.tabIcon, focused && styles.activeTabIcon]}>
+              🗓️
+            </Text>
+          ),
         }}
       />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  tabBar: {
+    backgroundColor: '#FAF7F0',
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+    elevation: 0,
+    shadowColor: '#000',
+    shadowOpacity: 0.04,
+    shadowOffset: { width: 0, height: -2 },
+    shadowRadius: 6,
+    height: Platform.OS === 'ios' ? 84 : 64,
+    paddingTop: 8,
+    paddingBottom: Platform.OS === 'ios' ? 24 : 10,
+  },
+  tabBarLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  tabIcon: {
+    fontSize: 18,
+    opacity: 0.7,
+  },
+  activeTabIcon: {
+    opacity: 1,
+    transform: [{ scale: 1.1 }],
+  },
+});
