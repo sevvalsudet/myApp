@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,14 +8,14 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { Colors } from '../../constants/colors';
 import { getEntryById, deleteEntry } from '../../database/db';
 
 /**
  * 6. Entry Detail Screen
- * Reads a single journal fragment from SQLite by ID.
- * Supports deleting the entry.
+ * Displays a single journal fragment from SQLite by ID.
+ * Supports viewing complete details, editing, and deleting with confirmation.
  */
 export default function EntryDetailScreen() {
   const { id } = useLocalSearchParams();
@@ -23,11 +23,14 @@ export default function EntryDetailScreen() {
   const [entry, setEntry] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    if (id) {
-      loadEntry(id);
-    }
-  }, [id]);
+  // Reload entry whenever screen comes into focus (e.g. after returning from edit)
+  useFocusEffect(
+    useCallback(() => {
+      if (id) {
+        loadEntry(id);
+      }
+    }, [id])
+  );
 
   const loadEntry = (entryId) => {
     try {
@@ -40,6 +43,17 @@ export default function EntryDetailScreen() {
     }
   };
 
+  // Navigate to edit screen with current entry ID
+  const handleEdit = () => {
+    if (entry) {
+      router.push({
+        pathname: '/entry/create',
+        params: { id: entry.id },
+      });
+    }
+  };
+
+  // Delete entry with confirmation dialog
   const handleDelete = () => {
     Alert.alert(
       'Delete Fragment',
@@ -55,7 +69,7 @@ export default function EntryDetailScreen() {
               router.back();
             } catch (error) {
               console.error('Failed to delete entry:', error);
-              Alert.alert('Error', 'Could not delete entry.');
+              Alert.alert('Error', 'Could not delete entry. Please try again.');
             }
           },
         },
@@ -126,8 +140,15 @@ export default function EntryDetailScreen() {
           </Text>
         </View>
 
-        {/* Action Buttons */}
+        {/* Action Buttons: Edit & Delete */}
         <View style={styles.actionRow}>
+          <TouchableOpacity
+            style={styles.circleButton}
+            onPress={handleEdit}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.actionEmoji}>✎</Text>
+          </TouchableOpacity>
           <TouchableOpacity
             style={styles.circleButton}
             onPress={handleDelete}
@@ -144,7 +165,7 @@ export default function EntryDetailScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.pageCard}>
-          {/* Metadata Row */}
+          {/* Metadata Row: Date & Mood */}
           <View style={styles.metaRow}>
             <Text style={styles.metaText}>{formattedDateTime}</Text>
             {entry.mood ? (
@@ -154,14 +175,14 @@ export default function EntryDetailScreen() {
             ) : null}
           </View>
 
-          {/* Title */}
+          {/* Full Title */}
           <Text style={styles.entryTitle}>
             {entry.title || 'Untitled Fragment'}
           </Text>
 
           <View style={styles.divider} />
 
-          {/* Attached Photo Card Placeholder if photo was attached */}
+          {/* Attached Photo Placeholder if photo was attached */}
           {entry.photoUri && (
             <View style={styles.photoContainer}>
               <View style={styles.photoBox}>
@@ -171,10 +192,10 @@ export default function EntryDetailScreen() {
             </View>
           )}
 
-          {/* Body Content */}
+          {/* Full Body Content */}
           <Text style={styles.bodyText}>{entry.content}</Text>
 
-          {/* Daily Highlights Section */}
+          {/* Daily Highlights Section (Optional Info) */}
           {(entry.songOfTheDay || entry.movieOfTheDay || entry.quote) && (
             <View style={styles.highlightsCard}>
               <Text style={styles.highlightsCardTitle}>Daily Highlights</Text>
@@ -204,6 +225,25 @@ export default function EntryDetailScreen() {
               ) : null}
             </View>
           )}
+
+          {/* Card Actions: Edit & Delete */}
+          <View style={styles.cardBottomActions}>
+            <TouchableOpacity
+              style={styles.editCardBtn}
+              onPress={handleEdit}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.editCardBtnText}>✎ edit fragment</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.deleteCardBtn}
+              onPress={handleDelete}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.deleteCardBtnText}>✕ delete</Text>
+            </TouchableOpacity>
+          </View>
 
           <View style={styles.cardFooter}>
             <Text style={styles.endStamp}>— fragment end —</Text>
@@ -407,8 +447,45 @@ const styles = StyleSheet.create({
     color: Colors.text,
     fontFamily: 'Courier',
   },
+  cardBottomActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 12,
+    marginTop: 24,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderSubtle,
+  },
+  editCardBtn: {
+    backgroundColor: Colors.surfaceWarm,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 16,
+  },
+  editCardBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.primaryDark,
+    fontFamily: 'Courier',
+  },
+  deleteCardBtn: {
+    backgroundColor: '#FDE8E8',
+    borderWidth: 1,
+    borderColor: '#F5C6CB',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 16,
+  },
+  deleteCardBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#D9534F',
+    fontFamily: 'Courier',
+  },
   cardFooter: {
-    marginTop: 32,
+    marginTop: 28,
     alignItems: 'center',
   },
   endStamp: {
