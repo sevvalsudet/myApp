@@ -7,7 +7,7 @@ export const Colors = {
   surfaceCard: '#FCFAF6',      // Diary card background
   
   // Primary Earth Tones
-  primary: '#6E5D53',          // Cozy taupe / chocolate brown
+  primary: '#7b6960',          // Cozy taupe / chocolate brown
   primaryDark: '#453831',      // Deep espresso text / accents
   accent: '#A58B79',           // Muted caramel accent
   accentPill: '#EFE9DE',       // Soft beige badge / button background
