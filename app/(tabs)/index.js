@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
   TouchableOpacity,
   TextInput,
   Modal,
@@ -13,7 +12,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Colors } from '../../constants/colors';
-import { MOCK_ENTRIES } from '../../constants/mockData';
 
 // 8 Mood options (All in English): 4 in top row, 4 in bottom row
 const DEFAULT_MOODS = [
@@ -36,8 +34,8 @@ const DEFAULT_MOODS = [
 export default function HomeScreen() {
   const router = useRouter();
 
-  // Selected mood state
-  const [selectedMood, setSelectedMood] = useState('calm');
+  // Selected mood state — no mood pre-selected on app open
+  const [selectedMood, setSelectedMood] = useState(null);
 
   // Custom mood state
   const [customMood, setCustomMood] = useState('');
@@ -69,10 +67,8 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
+      {/* Main content area — flex: 1 to fill available space */}
+      <View style={styles.mainContent}>
         {/* Top Minimal Header */}
         <View style={styles.topBar}>
           <Text style={styles.appName}>fragments</Text>
@@ -92,70 +88,73 @@ export default function HomeScreen() {
           </Text>
         </View>
 
-        {/* Mood Reflection Card */}
-        <View style={styles.moodCard}>
-          <Text style={styles.greetingTitle}>Hi, how was your day?</Text>
-          <Text style={styles.greetingSubtitle}>
-            Select a feeling to capture the moment
-          </Text>
+        {/* Middle area — vertically centers the mood card */}
+        <View style={styles.moodCenterWrapper}>
+          {/* Mood Reflection Card */}
+          <View style={styles.moodCard}>
+            <Text style={styles.greetingTitle}>Hi, how was your day?</Text>
+            <Text style={styles.greetingSubtitle}>
+              Select a feeling to capture the moment
+            </Text>
 
-          {/* 4x2 Mood Grid */}
-          <View style={styles.moodGrid}>
-            {/* 1 to 7: Standard Moods */}
-            {DEFAULT_MOODS.map((mood) => {
-              const isSelected = selectedMood === mood.id;
-              return (
-                <TouchableOpacity
-                  key={mood.id}
-                  style={[
-                    styles.moodBubble,
-                    { backgroundColor: mood.color },
-                    isSelected && styles.selectedMoodBubble,
-                  ]}
-                  onPress={() => handleSelectStandardMood(mood.id)}
-                  activeOpacity={0.75}
-                >
-                  <Text style={styles.moodFace}>{mood.face}</Text>
-                  <Text
+            {/* 4x2 Mood Grid */}
+            <View style={styles.moodGrid}>
+              {/* 1 to 7: Standard Moods */}
+              {DEFAULT_MOODS.map((mood) => {
+                const isSelected = selectedMood === mood.id;
+                return (
+                  <TouchableOpacity
+                    key={mood.id}
                     style={[
-                      styles.moodLabel,
-                      isSelected && styles.selectedMoodLabel,
+                      styles.moodBubble,
+                      { backgroundColor: mood.color },
+                      isSelected && styles.selectedMoodBubble,
                     ]}
-                    numberOfLines={1}
+                    onPress={() => handleSelectStandardMood(mood.id)}
+                    activeOpacity={0.75}
                   >
-                    {mood.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+                    <Text style={styles.moodFace}>{mood.face}</Text>
+                    <Text
+                      style={[
+                        styles.moodLabel,
+                        isSelected && styles.selectedMoodLabel,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {mood.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
 
-            {/* 8: Custom Mood Bubble (Can be tapped anytime to set or change) */}
-            <TouchableOpacity
-              style={[
-                styles.moodBubble,
-                styles.customMoodBubble,
-                isCustomSelected && styles.selectedMoodBubble,
-              ]}
-              onPress={handleOpenCustomModal}
-              activeOpacity={0.75}
-            >
-              <Text style={styles.moodFace}>
-                {customMood ? '✦' : '✎'}
-              </Text>
-              <Text
+              {/* 8: Custom Mood Bubble (Can be tapped anytime to set or change) */}
+              <TouchableOpacity
                 style={[
-                  styles.moodLabel,
-                  isCustomSelected && styles.selectedMoodLabel,
+                  styles.moodBubble,
+                  styles.customMoodBubble,
+                  isCustomSelected && styles.selectedMoodBubble,
                 ]}
-                numberOfLines={1}
+                onPress={handleOpenCustomModal}
+                activeOpacity={0.75}
               >
-                {customMood ? customMood : '+ custom'}
-              </Text>
-            </TouchableOpacity>
+                <Text style={styles.moodFace}>
+                  {customMood ? '✦' : '✎'}
+                </Text>
+                <Text
+                  style={[
+                    styles.moodLabel,
+                    isCustomSelected && styles.selectedMoodLabel,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {customMood ? customMood : '+ custom'}
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
 
-        {/* Quick Action: New Entry Button */}
+        {/* Write Button — pinned at the bottom, just above navbar */}
         <TouchableOpacity
           style={styles.newEntryButton}
           onPress={() => router.push('/entry/create')}
@@ -164,48 +163,7 @@ export default function HomeScreen() {
           <Text style={styles.newEntryButtonIcon}>+</Text>
           <Text style={styles.newEntryButtonText}>write today's fragment</Text>
         </TouchableOpacity>
-
-        {/* Recent Fragments Section */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>recent fragments</Text>
-          <TouchableOpacity onPress={() => router.push('/(tabs)/journal')}>
-            <Text style={styles.seeAllText}>see all →</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Recent Entries Preview */}
-        {MOCK_ENTRIES.map((entry) => (
-          <TouchableOpacity
-            key={entry.id}
-            style={styles.entryCard}
-            onPress={() => router.push(`/entry/${entry.id}`)}
-            activeOpacity={0.7}
-          >
-            <View style={styles.entryCardTop}>
-              <View style={styles.notebookPill}>
-                <Text style={styles.notebookPillText}>
-                  {entry.notebookTitle}
-                </Text>
-              </View>
-              <Text style={styles.entryTime}>
-                {entry.date} · {entry.time}
-              </Text>
-            </View>
-
-            <Text style={styles.entryTitle}>{entry.title}</Text>
-            <Text style={styles.entrySnippet} numberOfLines={2}>
-              {entry.content}
-            </Text>
-
-            <View style={styles.entryCardBottom}>
-              <Text style={styles.locationTag}>· {entry.location}</Text>
-              {entry.imagePlaceholder && (
-                <Text style={styles.photoTag}>[photo attached]</Text>
-              )}
-            </View>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
+      </View>
 
       {/* Modal for Typing / Changing Custom Mood */}
       <Modal
@@ -265,16 +223,16 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
-  scrollContent: {
+  mainContent: {
+    flex: 1,
     paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 40,
   },
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 4,
+    marginTop: 10,
   },
   appName: {
     fontSize: 22,
@@ -301,8 +259,8 @@ const styles = StyleSheet.create({
   dateCenteredSection: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 20,
-    marginBottom: 28,
+    marginTop: 40,
+    marginBottom: 8,
   },
   dayDateCombinedText: {
     fontSize: 22,
@@ -315,6 +273,10 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
     textAlign: 'center',
   },
+  moodCenterWrapper: {
+    flex: 1,
+    justifyContent: 'center',
+  },
   moodCard: {
     backgroundColor: Colors.surface,
     borderRadius: 22,
@@ -322,7 +284,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderColor: Colors.border,
-    marginBottom: 20,
     shadowColor: '#000',
     shadowOpacity: 0.03,
     shadowOffset: { width: 0, height: 3 },
@@ -392,7 +353,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 14,
     borderRadius: 30,
-    marginBottom: 24,
+    marginBottom: 16,
     shadowColor: Colors.primaryDark,
     shadowOpacity: 0.15,
     shadowOffset: { width: 0, height: 4 },
@@ -410,85 +371,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontFamily: 'Courier',
     letterSpacing: 0.2,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Colors.text,
-    fontFamily: 'Courier',
-  },
-  seeAllText: {
-    fontSize: 12,
-    color: Colors.accent,
-    fontWeight: '600',
-    fontFamily: 'Courier',
-  },
-  entryCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  entryCardTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  notebookPill: {
-    backgroundColor: Colors.accentPill,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 12,
-  },
-  notebookPillText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: Colors.primaryDark,
-    fontFamily: 'Courier',
-  },
-  entryTime: {
-    fontSize: 11,
-    color: Colors.textMuted,
-    fontFamily: 'Courier',
-  },
-  entryTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Colors.text,
-    fontFamily: 'Courier',
-    marginBottom: 4,
-  },
-  entrySnippet: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    lineHeight: 19,
-    fontFamily: 'Courier',
-    marginBottom: 10,
-  },
-  entryCardBottom: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  locationTag: {
-    fontSize: 11,
-    color: Colors.textMuted,
-    fontFamily: 'Courier',
-  },
-  photoTag: {
-    fontSize: 11,
-    color: Colors.accent,
-    fontWeight: '500',
-    fontFamily: 'Courier',
   },
 
   // Modal styles for custom mood input

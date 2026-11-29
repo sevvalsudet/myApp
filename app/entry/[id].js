@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -10,30 +10,102 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Colors } from '../../constants/colors';
-import { MOCK_ENTRIES } from '../../constants/mockData';
+import { getEntryById, deleteEntry } from '../../database/db';
 
 /**
  * 6. Entry Detail Screen
- * Aesthetic reading view of a single journal fragment
+ * Reads a single journal fragment from SQLite by ID.
+ * Supports deleting the entry.
  */
 export default function EntryDetailScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
+  const [entry, setEntry] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  // Find matching mock entry or use the first entry
-  const entry =
-    MOCK_ENTRIES.find((item) => item.id === id) || MOCK_ENTRIES[0];
+  useEffect(() => {
+    if (id) {
+      loadEntry(id);
+    }
+  }, [id]);
+
+  const loadEntry = (entryId) => {
+    try {
+      const record = getEntryById(entryId);
+      setEntry(record);
+    } catch (error) {
+      console.error('Error fetching entry by id:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleDelete = () => {
     Alert.alert(
       'Delete Fragment',
-      'Are you sure you want to delete this memory? (Database operation will be connected in SQLite phase)',
+      'Are you sure you want to permanently delete this memory?',
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => router.back() },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            try {
+              deleteEntry(id);
+              router.back();
+            } catch (error) {
+              console.error('Failed to delete entry:', error);
+              Alert.alert('Error', 'Could not delete entry.');
+            }
+          },
+        },
       ]
     );
   };
+
+  // Helper date/time formatting
+  const formattedDateTime = entry?.createdAt
+    ? new Date(entry.createdAt).toLocaleDateString('en-GB', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '';
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.centerContainer}>
+          <Text style={styles.loadingText}>Loading fragment...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (!entry) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.header}>
+          <TouchableOpacity
+            style={styles.circleButton}
+            onPress={() => router.back()}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.backArrow}>‹</Text>
+          </TouchableOpacity>
+        </View>
+        <View style={styles.centerContainer}>
+          <Text style={styles.notFoundTitle}>Fragment Not Found</Text>
+          <Text style={styles.notFoundSub}>
+            This memory may have been removed or does not exist.
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -49,18 +121,13 @@ export default function EntryDetailScreen() {
 
         {/* Notebook Tag */}
         <View style={styles.notebookBadge}>
-          <Text style={styles.notebookBadgeText}>{entry.notebookTitle}</Text>
+          <Text style={styles.notebookBadgeText}>
+            {entry.notebookId || 'daily things'}
+          </Text>
         </View>
 
         {/* Action Buttons */}
         <View style={styles.actionRow}>
-          <TouchableOpacity
-            style={styles.circleButton}
-            onPress={() => router.push('/entry/create')}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.actionEmoji}>✎</Text>
-          </TouchableOpacity>
           <TouchableOpacity
             style={styles.circleButton}
             onPress={handleDelete}
@@ -79,24 +146,23 @@ export default function EntryDetailScreen() {
         <View style={styles.pageCard}>
           {/* Metadata Row */}
           <View style={styles.metaRow}>
-            <Text style={styles.metaText}>
-              {entry.date} · {entry.time}
-            </Text>
-            <View style={styles.moodPill}>
-              <Text style={styles.moodPillText}>☁️ {entry.mood}</Text>
-            </View>
+            <Text style={styles.metaText}>{formattedDateTime}</Text>
+            {entry.mood ? (
+              <View style={styles.moodPill}>
+                <Text style={styles.moodPillText}>{entry.mood}</Text>
+              </View>
+            ) : null}
           </View>
 
           {/* Title */}
-          <Text style={styles.entryTitle}>{entry.title}</Text>
-
-          {/* Location Badge */}
-          <Text style={styles.locationText}>· {entry.location}</Text>
+          <Text style={styles.entryTitle}>
+            {entry.title || 'Untitled Fragment'}
+          </Text>
 
           <View style={styles.divider} />
 
-          {/* Attached Photo Card */}
-          {entry.imagePlaceholder && (
+          {/* Attached Photo Card Placeholder if photo was attached */}
+          {entry.photoUri && (
             <View style={styles.photoContainer}>
               <View style={styles.photoBox}>
                 <Text style={styles.photoEmoji}>[ photo ]</Text>
@@ -107,6 +173,37 @@ export default function EntryDetailScreen() {
 
           {/* Body Content */}
           <Text style={styles.bodyText}>{entry.content}</Text>
+
+          {/* Daily Highlights Section */}
+          {(entry.songOfTheDay || entry.movieOfTheDay || entry.quote) && (
+            <View style={styles.highlightsCard}>
+              <Text style={styles.highlightsCardTitle}>Daily Highlights</Text>
+              {entry.songOfTheDay ? (
+                <View style={styles.highlightLine}>
+                  <Text style={styles.highlightLineTag}>song ·</Text>
+                  <Text style={styles.highlightLineText}>
+                    {entry.songOfTheDay}
+                  </Text>
+                </View>
+              ) : null}
+              {entry.movieOfTheDay ? (
+                <View style={styles.highlightLine}>
+                  <Text style={styles.highlightLineTag}>movie ·</Text>
+                  <Text style={styles.highlightLineText}>
+                    {entry.movieOfTheDay}
+                  </Text>
+                </View>
+              ) : null}
+              {entry.quote ? (
+                <View style={styles.highlightLine}>
+                  <Text style={styles.highlightLineTag}>quote ·</Text>
+                  <Text style={styles.highlightLineText}>
+                    “{entry.quote}”
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          )}
 
           <View style={styles.cardFooter}>
             <Text style={styles.endStamp}>— fragment end —</Text>
@@ -121,6 +218,30 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  centerContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  loadingText: {
+    fontSize: 14,
+    color: Colors.textSecondary,
+    fontFamily: 'Courier',
+  },
+  notFoundTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: Colors.text,
+    fontFamily: 'Courier',
+    marginBottom: 8,
+  },
+  notFoundSub: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+    fontFamily: 'Courier',
+    textAlign: 'center',
   },
   header: {
     flexDirection: 'row',
@@ -194,15 +315,18 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   moodPill: {
-    backgroundColor: Colors.moodBlue,
+    backgroundColor: Colors.accentPill,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   moodPillText: {
     fontSize: 11,
     fontWeight: '600',
     color: Colors.primaryDark,
+    fontFamily: 'Courier',
   },
   entryTitle: {
     fontSize: 24,
@@ -211,16 +335,10 @@ const styles = StyleSheet.create({
     fontFamily: 'Courier',
     marginBottom: 6,
   },
-  locationText: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    fontFamily: 'Courier',
-    marginBottom: 14,
-  },
   divider: {
     height: 1,
     backgroundColor: Colors.borderSubtle,
-    marginBottom: 18,
+    marginVertical: 14,
   },
   photoContainer: {
     marginBottom: 18,
@@ -228,8 +346,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   photoBox: {
-    height: 220,
-    backgroundColor: '#8C3838', // Warm red tone from Footnotes sample
+    height: 200,
+    backgroundColor: '#8C3838',
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
@@ -237,12 +355,13 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
   },
   photoEmoji: {
-    fontSize: 32,
+    fontSize: 28,
     marginBottom: 4,
+    color: '#FFFFFF',
   },
   photoText: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     fontFamily: 'Courier',
   },
@@ -250,6 +369,42 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: Colors.text,
     lineHeight: 26,
+    fontFamily: 'Courier',
+  },
+  highlightsCard: {
+    marginTop: 20,
+    padding: 14,
+    backgroundColor: Colors.surfaceWarm,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    gap: 8,
+  },
+  highlightsCardTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.text,
+    fontFamily: 'Courier',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+  highlightLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  highlightLineTag: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.primary,
+    fontFamily: 'Courier',
+    textTransform: 'uppercase',
+  },
+  highlightLineText: {
+    flex: 1,
+    fontSize: 13,
+    color: Colors.text,
     fontFamily: 'Courier',
   },
   cardFooter: {

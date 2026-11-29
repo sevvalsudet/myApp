@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,10 +7,12 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Colors } from '../../constants/colors';
-import { MOCK_ENTRIES } from '../../constants/mockData';
+import { getAllEntries } from '../../database/db';
+import EmptyState from '../../components/EmptyState';
 
+// Days strip for visual journal timeline
 const DATES = [
   { day: '21', weekday: 'Fri' },
   { day: '22', weekday: 'Sat' },
@@ -22,13 +24,58 @@ const DATES = [
   { day: '28', weekday: 'Today', isToday: true },
 ];
 
+// Helper to format ISO time string
+function formatEntryTime(isoString) {
+  if (!isoString) return '';
+  try {
+    const d = new Date(isoString);
+    if (isNaN(d.getTime())) return isoString;
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  } catch (_) {
+    return '';
+  }
+}
+
+// Helper to format ISO date string
+function formatEntryDate(isoString) {
+  if (!isoString) return '';
+  try {
+    const d = new Date(isoString);
+    if (isNaN(d.getTime())) return isoString;
+    return d.toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+    });
+  } catch (_) {
+    return '';
+  }
+}
+
 /**
  * 2. Journal Screen
- * Footnotes-inspired timeline with horizontal date bar and typewriter cards
+ * Displays real journal entries retrieved from SQLite database.
+ * Auto-refreshes every time the user navigates to this screen.
  */
 export default function JournalScreen() {
   const router = useRouter();
   const [selectedDay, setSelectedDay] = useState('28');
+  const [entries, setEntries] = useState([]);
+
+  // Fetch real entries from SQLite whenever the screen gains focus
+  useFocusEffect(
+    useCallback(() => {
+      loadDatabaseEntries();
+    }, [])
+  );
+
+  const loadDatabaseEntries = () => {
+    try {
+      const records = getAllEntries();
+      setEntries(records);
+    } catch (error) {
+      console.error('Failed to load entries from SQLite:', error);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -43,15 +90,17 @@ export default function JournalScreen() {
               <Text style={styles.notebookTitle}>daily things</Text>
               <Text style={styles.dropdownArrow}>▾</Text>
             </View>
-            <Text style={styles.notesCount}>22 notes</Text>
+            <Text style={styles.notesCount}>
+              {entries.length} {entries.length === 1 ? 'note' : 'notes'}
+            </Text>
           </View>
         </View>
 
         <View style={styles.headerRight}>
-          <TouchableOpacity style={styles.iconCircle}>
+          <TouchableOpacity style={styles.iconCircle} activeOpacity={0.7}>
             <Text style={styles.iconText}>⊞</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.iconCircle}>
+          <TouchableOpacity style={styles.iconCircle} activeOpacity={0.7}>
             <Text style={styles.iconText}>···</Text>
           </TouchableOpacity>
         </View>
@@ -94,55 +143,100 @@ export default function JournalScreen() {
         </ScrollView>
       </View>
 
-      {/* Timeline Journal Content */}
+      {/* Timeline Journal Content from SQLite */}
       <ScrollView
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
       >
-        {MOCK_ENTRIES.map((entry) => (
-          <TouchableOpacity
-            key={entry.id}
-            style={styles.timelineItem}
-            onPress={() => router.push(`/entry/${entry.id}`)}
-            activeOpacity={0.8}
-          >
-            {/* Timestamp */}
-            <View style={styles.timeColumn}>
-              <Text style={styles.timeText}>{entry.time}</Text>
-            </View>
-
-            {/* Note Card */}
-            <View style={styles.noteCard}>
-              <Text style={styles.noteTitle}>{entry.title}</Text>
-
-              {/* Photo Preview Container */}
-              {entry.imagePlaceholder && (
-                <View style={styles.imageCardPlaceholder}>
-                  <View style={styles.photoOverlay}>
-                    <Text style={styles.photoIcon}>[ photo ]</Text>
-                    <Text style={styles.photoCaption}>memory captured</Text>
-                  </View>
-                </View>
-              )}
-
-              {/* Note Content */}
-              <Text style={styles.noteContent}>{entry.content}</Text>
-
-              {/* Note Card Bottom Action Row */}
-              <View style={styles.cardActions}>
-                <TouchableOpacity style={styles.smallAction}>
-                  <Text style={styles.smallActionIcon}>★</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.smallAction}>
-                  <Text style={styles.smallActionIcon}>↗</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.smallAction}>
-                  <Text style={styles.smallActionIcon}>···</Text>
-                </TouchableOpacity>
+        {entries.length === 0 ? (
+          <EmptyState
+            icon="✎"
+            message="No Fragments Yet"
+            description="Your thoughts and memories will be safely stored here. Tap below to capture your first moment."
+          />
+        ) : (
+          entries.map((entry) => (
+            <TouchableOpacity
+              key={entry.id}
+              style={styles.timelineItem}
+              onPress={() => router.push(`/entry/${entry.id}`)}
+              activeOpacity={0.8}
+            >
+              {/* Timestamp column */}
+              <View style={styles.timeColumn}>
+                <Text style={styles.timeText}>
+                  {formatEntryTime(entry.createdAt)}
+                </Text>
+                <Text style={styles.dateSubText}>
+                  {formatEntryDate(entry.createdAt)}
+                </Text>
               </View>
-            </View>
-          </TouchableOpacity>
-        ))}
+
+              {/* Note Card */}
+              <View style={styles.noteCard}>
+                <View style={styles.noteCardHeader}>
+                  <Text style={styles.noteTitle}>
+                    {entry.title || 'Untitled Fragment'}
+                  </Text>
+                  {entry.mood && (
+                    <View style={styles.moodBadge}>
+                      <Text style={styles.moodBadgeText}>{entry.mood}</Text>
+                    </View>
+                  )}
+                </View>
+
+                {/* Photo Preview Indicator if photo was attached */}
+                {entry.photoUri && (
+                  <View style={styles.imageCardPlaceholder}>
+                    <View style={styles.photoOverlay}>
+                      <Text style={styles.photoIcon}>[ photo ]</Text>
+                      <Text style={styles.photoCaption}>memory captured</Text>
+                    </View>
+                  </View>
+                )}
+
+                {/* Note Content */}
+                <Text style={styles.noteContent} numberOfLines={4}>
+                  {entry.content}
+                </Text>
+
+                {/* Highlights if present */}
+                {(entry.songOfTheDay || entry.movieOfTheDay || entry.quote) && (
+                  <View style={styles.highlightsPreview}>
+                    {entry.songOfTheDay ? (
+                      <Text style={styles.highlightSnippet} numberOfLines={1}>
+                        ♫ {entry.songOfTheDay}
+                      </Text>
+                    ) : null}
+                    {entry.movieOfTheDay ? (
+                      <Text style={styles.highlightSnippet} numberOfLines={1}>
+                        ▶ {entry.movieOfTheDay}
+                      </Text>
+                    ) : null}
+                    {entry.quote ? (
+                      <Text style={styles.highlightSnippet} numberOfLines={1}>
+                        “ {entry.quote}
+                      </Text>
+                    ) : null}
+                  </View>
+                )}
+
+                {/* Note Card Bottom Action Row */}
+                <View style={styles.cardActions}>
+                  <TouchableOpacity style={styles.smallAction}>
+                    <Text style={styles.smallActionIcon}>★</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.smallAction}>
+                    <Text style={styles.smallActionIcon}>↗</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.smallAction}>
+                    <Text style={styles.smallActionIcon}>···</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </TouchableOpacity>
+          ))
+        )}
       </ScrollView>
 
       {/* Floating Bottom Action Bar */}
@@ -280,7 +374,7 @@ const styles = StyleSheet.create({
   contentContainer: {
     paddingHorizontal: 20,
     paddingTop: 16,
-    paddingBottom: 100,
+    paddingBottom: 110,
   },
   timelineItem: {
     flexDirection: 'row',
@@ -288,14 +382,20 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   timeColumn: {
-    width: 46,
+    width: 52,
     paddingTop: 4,
   },
   timeText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     color: Colors.textMuted,
     fontFamily: 'Courier',
+  },
+  dateSubText: {
+    fontSize: 10,
+    color: Colors.textSecondary,
+    fontFamily: 'Courier',
+    marginTop: 2,
   },
   noteCard: {
     flex: 1,
@@ -305,18 +405,39 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
+  noteCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
   noteTitle: {
+    flex: 1,
     fontSize: 17,
     fontWeight: '700',
     color: Colors.text,
     fontFamily: 'Courier',
-    marginBottom: 10,
+    marginRight: 8,
+  },
+  moodBadge: {
+    backgroundColor: Colors.accentPill,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  moodBadgeText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: Colors.primaryDark,
+    fontFamily: 'Courier',
   },
   imageCardPlaceholder: {
     width: '100%',
-    height: 200,
+    height: 160,
     borderRadius: 12,
-    backgroundColor: '#8C3838', // Warm red tone echoing the user's sample image
+    backgroundColor: '#8C3838',
     marginBottom: 12,
     overflow: 'hidden',
     alignItems: 'center',
@@ -330,12 +451,13 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   photoIcon: {
-    fontSize: 22,
+    fontSize: 18,
     marginBottom: 2,
+    color: '#FFFFFF',
   },
   photoCaption: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '500',
   },
   noteContent: {
@@ -343,7 +465,21 @@ const styles = StyleSheet.create({
     color: Colors.text,
     lineHeight: 22,
     fontFamily: 'Courier',
-    marginBottom: 14,
+    marginBottom: 10,
+  },
+  highlightsPreview: {
+    backgroundColor: Colors.surfaceWarm,
+    padding: 8,
+    borderRadius: 10,
+    marginBottom: 10,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  highlightSnippet: {
+    fontSize: 11,
+    color: Colors.textSecondary,
+    fontFamily: 'Courier',
   },
   cardActions: {
     flexDirection: 'row',

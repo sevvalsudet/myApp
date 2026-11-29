@@ -44,13 +44,11 @@ const DAYS_DATA = [
 
 /**
  * 4. Calendar Screen
- * EMMO-inspired organic calendar with mood bubbles and day reflections
+ * Organic calendar with mood bubbles
  */
 export default function CalendarScreen() {
   const router = useRouter();
   const [selectedDay, setSelectedDay] = useState(28);
-
-  const selectedDayInfo = DAYS_DATA.find((d) => d.day === selectedDay);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -118,54 +116,6 @@ export default function CalendarScreen() {
             );
           })}
         </View>
-
-        {/* Selected Day Reflection Card */}
-        <View style={styles.dayDetailCard}>
-          <View style={styles.dayDetailHeader}>
-            <Text style={styles.dayDetailDate}>
-              November {selectedDay}, 2026
-            </Text>
-            {selectedDayInfo?.isToday && (
-              <View style={styles.todayBadge}>
-                <Text style={styles.todayBadgeText}>Today</Text>
-              </View>
-            )}
-          </View>
-
-          {selectedDayInfo?.entryId ? (
-            <View>
-              <Text style={styles.dayDetailSnippet}>
-                {selectedDay === 28
-                  ? '“Stayed in today, brewed warm coffee, and sketched quietly by the window...”'
-                  : '“A quiet day with gentle thoughts and rain tapping on the window...”'}
-              </Text>
-              <TouchableOpacity
-                style={styles.viewEntryButton}
-                onPress={() =>
-                  router.push(`/entry/${selectedDayInfo.entryId}`)
-                }
-                activeOpacity={0.8}
-              >
-                <Text style={styles.viewEntryButtonText}>
-                  read fragment →
-                </Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View style={styles.emptyDayBox}>
-              <Text style={styles.emptyDayText}>
-                No memories recorded on this day.
-              </Text>
-              <TouchableOpacity
-                style={styles.addDayButton}
-                onPress={() => router.push('/entry/create')}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.addDayButtonText}>+ write for this day</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -219,7 +169,7 @@ const styles = StyleSheet.create({
     bottom: 2,
     width: '106%',
     height: 8,
-    backgroundColor: '#D1E5F8', // Pastel blue highlighter from EMMO screenshot
+    backgroundColor: '#D1E5F8',
     borderRadius: 4,
     opacity: 0.8,
   },
@@ -277,83 +227,5 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: Colors.primaryDark,
-  },
-  dayDetailCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: 20,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowOffset: { width: 0, height: 3 },
-    shadowRadius: 8,
-  },
-  dayDetailHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  dayDetailDate: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Colors.text,
-    fontFamily: 'Courier',
-  },
-  todayBadge: {
-    backgroundColor: Colors.accentPill,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-  },
-  todayBadgeText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: Colors.primaryDark,
-  },
-  dayDetailSnippet: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    lineHeight: 20,
-    fontFamily: 'Courier',
-    marginBottom: 14,
-  },
-  viewEntryButton: {
-    alignSelf: 'flex-start',
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-  },
-  viewEntryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '600',
-    fontFamily: 'Courier',
-  },
-  emptyDayBox: {
-    alignItems: 'center',
-    paddingVertical: 12,
-  },
-  emptyDayText: {
-    fontSize: 13,
-    color: Colors.textMuted,
-    fontFamily: 'Courier',
-    marginBottom: 12,
-  },
-  addDayButton: {
-    backgroundColor: Colors.accentPill,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  addDayButtonText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.primaryDark,
-    fontFamily: 'Courier',
   },
 });

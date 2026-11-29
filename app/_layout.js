@@ -1,11 +1,17 @@
+import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { initDatabase } from '../database/db';
 
 /**
  * Root Stack Navigator
  * Hosts the bottom tab navigator and the standalone modal screens (Create & Detail)
  */
 export default function RootLayout() {
+  useEffect(() => {
+    initDatabase();
+  }, []);
+
   return (
     <>
       <StatusBar style="dark" />

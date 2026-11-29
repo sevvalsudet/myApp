@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Colors } from '../../constants/colors';
+import { createEntry } from '../../database/db';
 
 // Available notebooks
 const NOTEBOOKS = [
@@ -34,7 +35,7 @@ const MOODS = [
 
 /**
  * New Entry Screen
- * Allows users to write a personal journal entry with optional highlights.
+ * Allows users to write a personal journal entry and save it to SQLite.
  */
 export default function CreateEntryScreen() {
   const router = useRouter();
@@ -52,7 +53,7 @@ export default function CreateEntryScreen() {
   const [quote, setQuote] = useState('');
   const [showHighlights, setShowHighlights] = useState(false);
 
-  // Automatically formatted date and time
+  // Automatically formatted date and time for display
   const [formattedDate, setFormattedDate] = useState('');
   const [formattedTime, setFormattedTime] = useState('');
 
@@ -75,17 +76,42 @@ export default function CreateEntryScreen() {
     setFormattedTime(timeStr);
   }, []);
 
+  /**
+   * Save journal entry to SQLite database
+   */
   const handleSave = () => {
-    Alert.alert(
-      'Entry Recorded',
-      'Your journal entry has been captured! (Local SQLite storage will be connected in the database phase)',
-      [
-        {
-          text: 'OK',
-          onPress: () => router.back(),
-        },
-      ]
-    );
+    const trimmedContent = content.trim();
+    const trimmedTitle = title.trim();
+
+    // Validation: make sure user writes at least something in content or title
+    if (!trimmedContent && !trimmedTitle) {
+      Alert.alert(
+        'Empty Entry',
+        'Please write your thoughts or memories before saving.',
+        [{ text: 'OK' }]
+      );
+      return;
+    }
+
+    try {
+      createEntry({
+        title: trimmedTitle || 'Untitled Fragment',
+        content: trimmedContent || '(No content written)',
+        createdAt: new Date().toISOString(),
+        mood: selectedMood,
+        notebookId: selectedNotebook,
+        photoUri: hasPhoto ? 'memory_attachment' : null,
+        songOfTheDay: song.trim() || null,
+        movieOfTheDay: movie.trim() || null,
+        quote: quote.trim() || null,
+      });
+
+      // Navigate directly to Journal screen to see the newly saved entry
+      router.replace('/(tabs)/journal');
+    } catch (error) {
+      console.error('Save entry failed:', error);
+      Alert.alert('Error', 'Could not save your entry. Please try again.');
+    }
   };
 
   return (
