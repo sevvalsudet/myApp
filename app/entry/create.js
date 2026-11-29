@@ -10,10 +10,13 @@ import {
   Alert,
   Modal,
   Keyboard,
+  Image,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
 import { createEntry, getEntryById, updateEntry } from '../../database/db';
+import { saveImageLocally, parsePhotoUris } from '../../utils/fileUtils';
 
 // Available notebooks
 const NOTEBOOKS = [
@@ -33,9 +36,11 @@ const MONO_MOODS = [
   { id: 'tired', face: '·_·', label: 'tired' },
 ];
 
+const MAX_PHOTOS = 5;
+
 /**
  * Clean & Minimal Entry Writing Screen
- * Keyboard-reactive layout with separate Music, Movie, and Quote inputs.
+ * Supports up to 5 photos with horizontal scrolling preview and local document storage.
  */
 export default function CreateEntryScreen() {
   const router = useRouter();
@@ -49,7 +54,7 @@ export default function CreateEntryScreen() {
   const [content, setContent] = useState('');
   const [selectedNotebook, setSelectedNotebook] = useState('daily things');
   const [selectedMood, setSelectedMood] = useState('calm');
-  const [hasPhoto, setHasPhoto] = useState(false);
+  const [photos, setPhotos] = useState([]); // Up to 5 photo URIs
 
   // Daily highlights states: separate Music, Movie, Quote
   const [song, setSong] = useState('');
@@ -65,7 +70,7 @@ export default function CreateEntryScreen() {
   const [formattedTime, setFormattedTime] = useState('18:31');
   const [locationName, setLocationName] = useState('pendik');
 
-  // Exact Keyboard tracking for smooth iOS & Android toolbar movement
+  // Exact Keyboard tracking for smooth toolbar movement
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   useEffect(() => {
@@ -100,7 +105,11 @@ export default function CreateEntryScreen() {
           setContent(existingEntry.content || '');
           setSelectedNotebook(existingEntry.notebookId || 'daily things');
           setSelectedMood(existingEntry.mood || 'calm');
-          setHasPhoto(Boolean(existingEntry.photoUri));
+
+          if (existingEntry.photoUri) {
+            setPhotos(parsePhotoUris(existingEntry.photoUri));
+          }
+
           setSong(existingEntry.songOfTheDay || '');
           setMovie(existingEntry.movieOfTheDay || '');
           setQuote(existingEntry.quote || '');
@@ -130,6 +139,64 @@ export default function CreateEntryScreen() {
   }, [id, isEditing]);
 
   /**
+   * Pick photos from device gallery (up to remaining limit of 5)
+   */
+  const handlePickPhotos = async () => {
+    if (photos.length >= MAX_PHOTOS) {
+      Alert.alert(
+        'Photo Limit',
+        `You can attach up to ${MAX_PHOTOS} photos to a fragment.`
+      );
+      return;
+    }
+
+    try {
+      const { status } =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Permission Needed',
+          'Please allow photo gallery access to attach pictures to your fragments.',
+          [{ text: 'OK' }]
+        );
+        return;
+      }
+
+      const remainingSlots = MAX_PHOTOS - photos.length;
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: true,
+        selectionLimit: remainingSlots,
+        quality: 0.8,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const newlySelected = result.assets.slice(0, remainingSlots);
+        const savedUris = [];
+
+        for (const asset of newlySelected) {
+          const permanentUri = await saveImageLocally(asset.uri);
+          if (permanentUri) {
+            savedUris.push(permanentUri);
+          }
+        }
+
+        setPhotos((prev) => [...prev, ...savedUris].slice(0, MAX_PHOTOS));
+      }
+    } catch (error) {
+      console.error('Photo picker error:', error);
+      Alert.alert('Error', 'Could not select photos. Please try again.');
+    }
+  };
+
+  /**
+   * Remove a specific photo by index
+   */
+  const handleRemovePhoto = (indexToRemove) => {
+    setPhotos((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+  };
+
+  /**
    * Toggle highlight input drawer (Music, Movie, Quote)
    */
   const handleToggleHighlight = (tab) => {
@@ -156,14 +223,18 @@ export default function CreateEntryScreen() {
       return;
     }
 
+    // Serialize photo list as JSON string or null
+    const serializedPhotoUri =
+      photos.length > 0 ? JSON.stringify(photos) : null;
+
     try {
       if (isEditing) {
         updateEntry(id, {
-          title: trimmedTitle || 'Untitled Fragment',
+          title: trimmedTitle || '',
           content: trimmedContent || '(No content written)',
           mood: selectedMood,
           notebookId: selectedNotebook,
-          photoUri: hasPhoto ? 'memory_attachment' : null,
+          photoUri: serializedPhotoUri,
           songOfTheDay: song.trim() || null,
           movieOfTheDay: movie.trim() || null,
           quote: quote.trim() || null,
@@ -171,12 +242,12 @@ export default function CreateEntryScreen() {
         router.back();
       } else {
         createEntry({
-          title: trimmedTitle || 'Untitled Fragment',
+          title: trimmedTitle || '',
           content: trimmedContent || '(No content written)',
           createdAt: new Date().toISOString(),
           mood: selectedMood,
           notebookId: selectedNotebook,
-          photoUri: hasPhoto ? 'memory_attachment' : null,
+          photoUri: serializedPhotoUri,
           songOfTheDay: song.trim() || null,
           movieOfTheDay: movie.trim() || null,
           quote: quote.trim() || null,
@@ -234,9 +305,9 @@ export default function CreateEntryScreen() {
           <TouchableOpacity
             style={[
               styles.circleHeaderBtn,
-              hasPhoto && styles.circleHeaderBtnActive,
+              photos.length > 0 && styles.circleHeaderBtnActive,
             ]}
-            onPress={() => setHasPhoto(!hasPhoto)}
+            onPress={handlePickPhotos}
             activeOpacity={0.7}
           >
             <Text style={styles.cameraIcon}>📷</Text>
@@ -283,16 +354,84 @@ export default function CreateEntryScreen() {
               </TouchableOpacity>
             )}
 
-            {/* Attached Photo indicator */}
-            {hasPhoto && (
-              <View style={styles.photoAttachedBox}>
-                <Text style={styles.photoAttachedText}>
-                  [ photo attached ]
-                </Text>
-                <TouchableOpacity onPress={() => setHasPhoto(false)}>
-                  <Text style={styles.photoRemoveText}>✕</Text>
+            {/* Photos Preview: 1 photo = larger; >1 photos = smaller side-by-side scrollable */}
+            {photos.length === 1 && (
+              <View style={styles.singlePhotoCard}>
+                <Image
+                  source={{ uri: photos[0] }}
+                  style={styles.singlePhotoImage}
+                  resizeMode="cover"
+                />
+                <TouchableOpacity
+                  style={styles.removePhotoBadge}
+                  onPress={() => handleRemovePhoto(0)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.removePhotoBadgeText}>✕</Text>
                 </TouchableOpacity>
               </View>
+            )}
+
+            {/* Exactly 2 Photos: perfectly fit side-by-side without overflowing */}
+            {photos.length === 2 && (
+              <View style={styles.twoPhotosContainer}>
+                {photos.map((uri, idx) => (
+                  <View key={`${uri}_${idx}`} style={styles.twoPhotosCard}>
+                    <Image
+                      source={{ uri }}
+                      style={styles.twoPhotosImage}
+                      resizeMode="cover"
+                    />
+                    <TouchableOpacity
+                      style={styles.removePhotoBadge}
+                      onPress={() => handleRemovePhoto(idx)}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={styles.removePhotoBadgeText}>✕</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {/* 3 or more Photos: scrollable horizontally */}
+            {photos.length >= 3 && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.multiPhotosScroll}
+              >
+                {photos.map((uri, idx) => (
+                  <View key={`${uri}_${idx}`} style={styles.multiPhotoCard}>
+                    <Image
+                      source={{ uri }}
+                      style={styles.multiPhotoImage}
+                      resizeMode="cover"
+                    />
+                    <TouchableOpacity
+                      style={styles.removePhotoBadge}
+                      onPress={() => handleRemovePhoto(idx)}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={styles.removePhotoBadgeText}>✕</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))}
+
+                {/* If less than 5 photos, allow adding more */}
+                {photos.length < MAX_PHOTOS && (
+                  <TouchableOpacity
+                    style={styles.addMorePhotoBtn}
+                    onPress={handlePickPhotos}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.addMorePhotoPlus}>+</Text>
+                    <Text style={styles.addMorePhotoText}>
+                      {MAX_PHOTOS - photos.length} left
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </ScrollView>
             )}
 
             {/* Main Long Text Area */}
@@ -309,7 +448,7 @@ export default function CreateEntryScreen() {
           </ScrollView>
         </View>
 
-        {/* Active Highlight Quick Input Strip (when Music, Film, or Quote is selected) */}
+        {/* Active Highlight Quick Input Strip */}
         {activeHighlightTab === 'music' && (
           <View style={styles.highlightActiveStrip}>
             <Text style={styles.highlightActiveBadge}>♫ Song</Text>
@@ -375,18 +514,22 @@ export default function CreateEntryScreen() {
           <View style={styles.leftToolsRow}>
             {/* 1. Photo / Gallery */}
             <TouchableOpacity
-              style={styles.toolIconBtn}
-              onPress={() => setHasPhoto(!hasPhoto)}
+              style={[
+                styles.toolIconBtn,
+                photos.length > 0 && styles.toolIconBtnFilled,
+              ]}
+              onPress={handlePickPhotos}
               activeOpacity={0.6}
             >
               <Text
                 style={[
                   styles.toolSymbol,
-                  hasPhoto && styles.toolSymbolActive,
+                  photos.length > 0 && styles.toolSymbolActive,
                 ]}
               >
                 🖼
               </Text>
+              {photos.length > 0 && <View style={styles.dotIndicator} />}
             </TouchableOpacity>
 
             {/* 2. Mood Picker (Monochrome) */}
@@ -521,7 +664,7 @@ export default function CreateEntryScreen() {
         </TouchableOpacity>
       </Modal>
 
-      {/* Monochrome Mood Picker Modal (No colored emojis) */}
+      {/* Monochrome Mood Picker Modal */}
       <Modal
         visible={moodModalVisible}
         transparent
@@ -580,7 +723,7 @@ export default function CreateEntryScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#F5F2EB', // Warm gentle cream background
+    backgroundColor: '#F5F2EB',
   },
   mainWrapper: {
     flex: 1,
@@ -720,33 +863,109 @@ const styles = StyleSheet.create({
     color: '#8A8177',
   },
 
-  photoAttachedBox: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#F7F3EA',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 10,
-    marginBottom: 12,
+  // Single Photo Preview Card (when 1 photo)
+  singlePhotoCard: {
+    width: '100%',
+    height: 200,
+    borderRadius: 16,
+    marginBottom: 16,
+    overflow: 'hidden',
+    position: 'relative',
     borderWidth: 1,
-    borderColor: '#ECE4D6',
+    borderColor: '#ECE6DC',
   },
-  photoAttachedText: {
-    fontSize: 11,
+  singlePhotoImage: {
+    width: '100%',
+    height: '100%',
+  },
+
+  // 2 Photos: perfectly fit side-by-side without overflowing
+  twoPhotosContainer: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 16,
+    width: '100%',
+  },
+  twoPhotosCard: {
+    flex: 1,
+    height: 155,
+    borderRadius: 14,
+    overflow: 'hidden',
+    position: 'relative',
+    borderWidth: 1,
+    borderColor: '#ECE6DC',
+  },
+  twoPhotosImage: {
+    width: '100%',
+    height: '100%',
+  },
+
+  // Multi Photos Horizontal Scroll (when >= 3 photos)
+  multiPhotosScroll: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingBottom: 14,
+    marginBottom: 4,
+  },
+  multiPhotoCard: {
+    width: 110,
+    height: 145,
+    borderRadius: 14,
+    marginRight: 8,
+    overflow: 'hidden',
+    position: 'relative',
+    borderWidth: 1,
+    borderColor: '#ECE6DC',
+  },
+  multiPhotoImage: {
+    width: '100%',
+    height: '100%',
+  },
+  addMorePhotoBtn: {
+    width: 90,
+    height: 145,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#D8D1C5',
+    borderStyle: 'dashed',
+    backgroundColor: '#FAF7F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8,
+  },
+  addMorePhotoPlus: {
+    fontSize: 24,
     color: '#7A6B62',
-    fontFamily: 'Courier',
+    fontWeight: '600',
+    marginBottom: 2,
   },
-  photoRemoveText: {
-    fontSize: 12,
+  addMorePhotoText: {
+    fontSize: 11,
+    fontFamily: 'Courier',
     color: '#8A8177',
-    padding: 2,
+  },
+
+  removePhotoBadge: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  removePhotoBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: 'bold',
   },
 
   // Main Text Area
   mainTextArea: {
     flex: 1,
-    minHeight: 260,
+    minHeight: 240,
     fontSize: 16,
     color: '#2E2925',
     fontFamily: 'Courier',
@@ -754,7 +973,7 @@ const styles = StyleSheet.create({
     paddingTop: 4,
   },
 
-  // Active Highlight Input Strip (right above the bottom toolbar)
+  // Active Highlight Input Strip
   highlightActiveStrip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -847,12 +1066,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#7A6B62',
   },
 
-  // Single Save Button (Round Muted Brown Checkmark Button)
+  // Single Save Button
   circleSaveBtn: {
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: '#7A6B62', // Muted brown tone matching screenshot
+    backgroundColor: '#7A6B62',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',

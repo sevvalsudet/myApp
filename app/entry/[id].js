@@ -6,16 +6,18 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { Colors } from '../../constants/colors';
 import { getEntryById, deleteEntry } from '../../database/db';
+import { parsePhotoUris } from '../../utils/fileUtils';
 
 /**
  * 6. Entry Detail Screen
  * Displays a single journal fragment from SQLite by ID.
- * Supports viewing complete details, editing, and deleting with confirmation.
+ * Features top-right edit & delete buttons, and multi-photo horizontal display.
  */
 export default function EntryDetailScreen() {
   const { id } = useLocalSearchParams();
@@ -89,6 +91,8 @@ export default function EntryDetailScreen() {
       })
     : '';
 
+  const photos = parsePhotoUris(entry?.photoUri);
+
   if (loading) {
     return (
       <SafeAreaView style={styles.safeArea}>
@@ -140,7 +144,7 @@ export default function EntryDetailScreen() {
           </Text>
         </View>
 
-        {/* Action Buttons: Edit & Delete */}
+        {/* Single Action Buttons in Top Right: Edit & Red Delete X */}
         <View style={styles.actionRow}>
           <TouchableOpacity
             style={styles.circleButton}
@@ -154,7 +158,7 @@ export default function EntryDetailScreen() {
             onPress={handleDelete}
             activeOpacity={0.7}
           >
-            <Text style={styles.actionEmoji}>✕</Text>
+            <Text style={[styles.actionEmoji, styles.deleteRedText]}>✕</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -175,21 +179,42 @@ export default function EntryDetailScreen() {
             ) : null}
           </View>
 
-          {/* Full Title */}
-          <Text style={styles.entryTitle}>
-            {entry.title || 'Untitled Fragment'}
-          </Text>
+          {/* Full Title (only displayed if provided) */}
+          {entry.title &&
+          entry.title.trim() !== '' &&
+          entry.title !== 'Untitled Fragment' ? (
+            <Text style={styles.entryTitle}>{entry.title}</Text>
+          ) : null}
 
           <View style={styles.divider} />
 
-          {/* Attached Photo Placeholder if photo was attached */}
-          {entry.photoUri && (
-            <View style={styles.photoContainer}>
-              <View style={styles.photoBox}>
-                <Text style={styles.photoEmoji}>[ photo ]</Text>
-                <Text style={styles.photoText}>Attached Memory</Text>
-              </View>
+          {/* Attached Photos: 1 photo = larger; >1 photos = smaller side-by-side scrollable */}
+          {photos.length === 1 && (
+            <View style={styles.singlePhotoContainer}>
+              <Image
+                source={{ uri: photos[0] }}
+                style={styles.singlePhotoImage}
+                resizeMode="cover"
+              />
             </View>
+          )}
+
+          {photos.length > 1 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.multiPhotosScroll}
+            >
+              {photos.map((uri, idx) => (
+                <View key={`${uri}_${idx}`} style={styles.multiPhotoCard}>
+                  <Image
+                    source={{ uri }}
+                    style={styles.multiPhotoImage}
+                    resizeMode="cover"
+                  />
+                </View>
+              ))}
+            </ScrollView>
           )}
 
           {/* Full Body Content */}
@@ -225,25 +250,6 @@ export default function EntryDetailScreen() {
               ) : null}
             </View>
           )}
-
-          {/* Card Actions: Edit & Delete */}
-          <View style={styles.cardBottomActions}>
-            <TouchableOpacity
-              style={styles.editCardBtn}
-              onPress={handleEdit}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.editCardBtnText}>✎ edit fragment</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.deleteCardBtn}
-              onPress={handleDelete}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.deleteCardBtnText}>✕ delete</Text>
-            </TouchableOpacity>
-          </View>
 
           <View style={styles.cardFooter}>
             <Text style={styles.endStamp}>— fragment end —</Text>
@@ -311,6 +317,11 @@ const styles = StyleSheet.create({
   },
   actionEmoji: {
     fontSize: 16,
+    color: Colors.text,
+  },
+  deleteRedText: {
+    color: '#E04B4B',
+    fontWeight: '700',
   },
   notebookBadge: {
     backgroundColor: Colors.accentPill,
@@ -380,31 +391,43 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.borderSubtle,
     marginVertical: 14,
   },
-  photoContainer: {
+
+  // Single Photo: larger
+  singlePhotoContainer: {
+    width: '100%',
+    height: 220,
+    borderRadius: 16,
     marginBottom: 18,
-    borderRadius: 16,
     overflow: 'hidden',
-  },
-  photoBox: {
-    height: 200,
-    backgroundColor: '#8C3838',
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  photoEmoji: {
-    fontSize: 28,
-    marginBottom: 4,
-    color: '#FFFFFF',
+  singlePhotoImage: {
+    width: '100%',
+    height: '100%',
   },
-  photoText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '600',
-    fontFamily: 'Courier',
+
+  // Multi Photos: smaller side-by-side scrollable
+  multiPhotosScroll: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingBottom: 14,
+    marginBottom: 8,
   },
+  multiPhotoCard: {
+    width: 140,
+    height: 185,
+    borderRadius: 14,
+    marginRight: 10,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  multiPhotoImage: {
+    width: '100%',
+    height: '100%',
+  },
+
   bodyText: {
     fontSize: 15,
     color: Colors.text,
@@ -445,43 +468,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     color: Colors.text,
-    fontFamily: 'Courier',
-  },
-  cardBottomActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 12,
-    marginTop: 24,
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: Colors.borderSubtle,
-  },
-  editCardBtn: {
-    backgroundColor: Colors.surfaceWarm,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 16,
-  },
-  editCardBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.primaryDark,
-    fontFamily: 'Courier',
-  },
-  deleteCardBtn: {
-    backgroundColor: '#FDE8E8',
-    borderWidth: 1,
-    borderColor: '#F5C6CB',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 16,
-  },
-  deleteCardBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#D9534F',
     fontFamily: 'Courier',
   },
   cardFooter: {

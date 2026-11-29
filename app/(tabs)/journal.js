@@ -5,12 +5,14 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Colors } from '../../constants/colors';
 import { getAllEntries } from '../../database/db';
 import EmptyState from '../../components/EmptyState';
+import { parsePhotoUris } from '../../utils/fileUtils';
 
 // Days strip for visual journal timeline
 const DATES = [
@@ -54,7 +56,8 @@ function formatEntryDate(isoString) {
 /**
  * 2. Journal Screen
  * Displays real journal entries retrieved from SQLite database.
- * Auto-refreshes every time the user navigates to this screen.
+ * Supports independently scrollable photos without triggering entry opening,
+ * exact 2-photo non-overflow layout, 3rd photo 1/4 peek scroll, and no default untitled text.
  */
 export default function JournalScreen() {
   const router = useRouter();
@@ -155,87 +158,186 @@ export default function JournalScreen() {
             description="Your thoughts and memories will be safely stored here. Tap below to capture your first moment."
           />
         ) : (
-          entries.map((entry) => (
-            <TouchableOpacity
-              key={entry.id}
-              style={styles.timelineItem}
-              onPress={() => router.push(`/entry/${entry.id}`)}
-              activeOpacity={0.8}
-            >
-              {/* Timestamp column */}
-              <View style={styles.timeColumn}>
-                <Text style={styles.timeText}>
-                  {formatEntryTime(entry.createdAt)}
-                </Text>
-                <Text style={styles.dateSubText}>
-                  {formatEntryDate(entry.createdAt)}
-                </Text>
-              </View>
+          entries.map((entry) => {
+            const photos = parsePhotoUris(entry.photoUri);
+            const isContentLong = entry.content && entry.content.length > 130;
+            const hasTitle =
+              entry.title &&
+              entry.title.trim() !== '' &&
+              entry.title !== 'Untitled Fragment';
 
-              {/* Note Card */}
-              <View style={styles.noteCard}>
-                <View style={styles.noteCardHeader}>
-                  <Text style={styles.noteTitle}>
-                    {entry.title || 'Untitled Fragment'}
+            return (
+              <View key={entry.id} style={styles.timelineItem}>
+                {/* Timestamp column */}
+                <TouchableOpacity
+                  style={styles.timeColumn}
+                  onPress={() => router.push(`/entry/${entry.id}`)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.timeText}>
+                    {formatEntryTime(entry.createdAt)}
                   </Text>
-                  {entry.mood && (
-                    <View style={styles.moodBadge}>
-                      <Text style={styles.moodBadgeText}>{entry.mood}</Text>
+                  <Text style={styles.dateSubText}>
+                    {formatEntryDate(entry.createdAt)}
+                  </Text>
+                </TouchableOpacity>
+
+                {/* Note Card */}
+                <View style={styles.noteCard}>
+                  {/* Header: Title (only if exists) & Mood Badge */}
+                  <TouchableOpacity
+                    style={[
+                      styles.noteCardHeader,
+                      !hasTitle && !entry.mood && { marginBottom: 4 },
+                    ]}
+                    onPress={() => router.push(`/entry/${entry.id}`)}
+                    activeOpacity={0.7}
+                  >
+                    {hasTitle ? (
+                      <Text style={styles.noteTitle}>{entry.title}</Text>
+                    ) : (
+                      <View style={{ flex: 1 }} />
+                    )}
+                    {entry.mood ? (
+                      <View style={styles.moodBadge}>
+                        <Text style={styles.moodBadgeText}>{entry.mood}</Text>
+                      </View>
+                    ) : null}
+                  </TouchableOpacity>
+
+                  {/* 1 Photo: larger */}
+                  {photos.length === 1 && (
+                    <TouchableOpacity
+                      onPress={() => router.push(`/entry/${entry.id}`)}
+                      activeOpacity={0.85}
+                    >
+                      <View style={styles.singlePhotoContainer}>
+                        <Image
+                          source={{ uri: photos[0] }}
+                          style={styles.singlePhotoImage}
+                          resizeMode="cover"
+                        />
+                      </View>
+                    </TouchableOpacity>
+                  )}
+
+                  {/* Exactly 2 Photos: perfectly fit side-by-side without overflowing */}
+                  {photos.length === 2 && (
+                    <View style={styles.twoPhotosContainer}>
+                      {photos.map((uri, idx) => (
+                        <TouchableOpacity
+                          key={`${uri}_${idx}`}
+                          style={styles.twoPhotosCard}
+                          onPress={() => router.push(`/entry/${entry.id}`)}
+                          activeOpacity={0.85}
+                        >
+                          <Image
+                            source={{ uri }}
+                            style={styles.twoPhotosImage}
+                            resizeMode="cover"
+                          />
+                        </TouchableOpacity>
+                      ))}
                     </View>
                   )}
-                </View>
 
-                {/* Photo Preview Indicator if photo was attached */}
-                {entry.photoUri && (
-                  <View style={styles.imageCardPlaceholder}>
-                    <View style={styles.photoOverlay}>
-                      <Text style={styles.photoIcon}>[ photo ]</Text>
-                      <Text style={styles.photoCaption}>memory captured</Text>
+                  {/* 3 or more Photos: scrollable horizontally without opening entry, 3rd photo 1/4 visible */}
+                  {photos.length >= 3 && (
+                    <View style={styles.scrollWrapper}>
+                      <ScrollView
+                        horizontal
+                        nestedScrollEnabled={true}
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.journalPhotosScroll}
+                      >
+                        {photos.map((uri, idx) => (
+                          <TouchableOpacity
+                            key={`${uri}_${idx}`}
+                            style={styles.multiPhotoCard}
+                            onPress={() => router.push(`/entry/${entry.id}`)}
+                            activeOpacity={0.85}
+                          >
+                            <Image
+                              source={{ uri }}
+                              style={styles.multiPhotoImage}
+                              resizeMode="cover"
+                            />
+                          </TouchableOpacity>
+                        ))}
+                      </ScrollView>
                     </View>
+                  )}
+
+                  {/* Note Content: truncated with ... indicator if long */}
+                  <TouchableOpacity
+                    onPress={() => router.push(`/entry/${entry.id}`)}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={styles.noteContent}
+                      numberOfLines={4}
+                      ellipsizeMode="tail"
+                    >
+                      {entry.content}
+                    </Text>
+                    {isContentLong && (
+                      <Text style={styles.moreEllipsisText}>...</Text>
+                    )}
+                  </TouchableOpacity>
+
+                  {/* Highlights if present */}
+                  {(entry.songOfTheDay ||
+                    entry.movieOfTheDay ||
+                    entry.quote) && (
+                    <TouchableOpacity
+                      onPress={() => router.push(`/entry/${entry.id}`)}
+                      activeOpacity={0.7}
+                    >
+                      <View style={styles.highlightsPreview}>
+                        {entry.songOfTheDay ? (
+                          <Text
+                            style={styles.highlightSnippet}
+                            numberOfLines={1}
+                          >
+                            ♫ {entry.songOfTheDay}
+                          </Text>
+                        ) : null}
+                        {entry.movieOfTheDay ? (
+                          <Text
+                            style={styles.highlightSnippet}
+                            numberOfLines={1}
+                          >
+                            ▶ {entry.movieOfTheDay}
+                          </Text>
+                        ) : null}
+                        {entry.quote ? (
+                          <Text
+                            style={styles.highlightSnippet}
+                            numberOfLines={1}
+                          >
+                            “ {entry.quote}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </TouchableOpacity>
+                  )}
+
+                  {/* Note Card Bottom Action Row */}
+                  <View style={styles.cardActions}>
+                    <TouchableOpacity style={styles.smallAction}>
+                      <Text style={styles.smallActionIcon}>★</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.smallAction}>
+                      <Text style={styles.smallActionIcon}>↗</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.smallAction}>
+                      <Text style={styles.smallActionIcon}>···</Text>
+                    </TouchableOpacity>
                   </View>
-                )}
-
-                {/* Note Content */}
-                <Text style={styles.noteContent} numberOfLines={4}>
-                  {entry.content}
-                </Text>
-
-                {/* Highlights if present */}
-                {(entry.songOfTheDay || entry.movieOfTheDay || entry.quote) && (
-                  <View style={styles.highlightsPreview}>
-                    {entry.songOfTheDay ? (
-                      <Text style={styles.highlightSnippet} numberOfLines={1}>
-                        ♫ {entry.songOfTheDay}
-                      </Text>
-                    ) : null}
-                    {entry.movieOfTheDay ? (
-                      <Text style={styles.highlightSnippet} numberOfLines={1}>
-                        ▶ {entry.movieOfTheDay}
-                      </Text>
-                    ) : null}
-                    {entry.quote ? (
-                      <Text style={styles.highlightSnippet} numberOfLines={1}>
-                        “ {entry.quote}
-                      </Text>
-                    ) : null}
-                  </View>
-                )}
-
-                {/* Note Card Bottom Action Row */}
-                <View style={styles.cardActions}>
-                  <TouchableOpacity style={styles.smallAction}>
-                    <Text style={styles.smallActionIcon}>★</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.smallAction}>
-                    <Text style={styles.smallActionIcon}>↗</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.smallAction}>
-                    <Text style={styles.smallActionIcon}>···</Text>
-                  </TouchableOpacity>
                 </View>
               </View>
-            </TouchableOpacity>
-          ))
+            );
+          })
         )}
       </ScrollView>
 
@@ -433,39 +535,81 @@ const styles = StyleSheet.create({
     color: Colors.primaryDark,
     fontFamily: 'Courier',
   },
-  imageCardPlaceholder: {
+
+  // Single Photo: larger
+  singlePhotoContainer: {
     width: '100%',
     height: 160,
     borderRadius: 12,
-    backgroundColor: '#8C3838',
+    backgroundColor: '#F0ECE1',
     marginBottom: 12,
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  singlePhotoImage: {
+    width: '100%',
+    height: '100%',
+  },
+
+  // 2 Photos: fit side by side completely without overflowing
+  twoPhotosContainer: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 12,
+    width: '100%',
+  },
+  twoPhotosCard: {
+    flex: 1,
+    height: 145,
+    borderRadius: 12,
+    backgroundColor: '#F0ECE1',
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  twoPhotosImage: {
+    width: '100%',
+    height: '100%',
+  },
+
+  // 3 or more Photos: scrollable sideways, 3rd photo 1/4th peek
+  scrollWrapper: {
+    marginBottom: 12,
+  },
+  journalPhotosScroll: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
   },
-  photoOverlay: {
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.3)',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
+  multiPhotoCard: {
+    width: 104,
+    height: 140,
+    borderRadius: 12,
+    backgroundColor: '#F0ECE1',
+    marginRight: 8,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
-  photoIcon: {
-    fontSize: 18,
-    marginBottom: 2,
-    color: '#FFFFFF',
+  multiPhotoImage: {
+    width: '100%',
+    height: '100%',
   },
-  photoCaption: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '500',
-  },
+
   noteContent: {
     fontSize: 14,
     color: Colors.text,
     lineHeight: 22,
     fontFamily: 'Courier',
-    marginBottom: 10,
+    marginBottom: 4,
+  },
+  moreEllipsisText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+    fontFamily: 'Courier',
+    marginBottom: 8,
+    letterSpacing: 2,
   },
   highlightsPreview: {
     backgroundColor: Colors.surfaceWarm,
