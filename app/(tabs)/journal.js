@@ -6,11 +6,12 @@ import {
   ScrollView,
   TouchableOpacity,
   Image,
+  Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Colors } from '../../constants/colors';
-import { getAllEntries } from '../../database/db';
+import { getAllEntries, getAllNotebooks, getEntriesByNotebook } from '../../database/db';
 import EmptyState from '../../components/EmptyState';
 import { parsePhotoUris } from '../../utils/fileUtils';
 
@@ -56,24 +57,38 @@ function formatEntryDate(isoString) {
 /**
  * 2. Journal Screen
  * Displays real journal entries retrieved from SQLite database.
- * Supports independently scrollable photos without triggering entry opening,
- * exact 2-photo non-overflow layout, 3rd photo 1/4 peek scroll, and no default untitled text.
+ * Supports notebook filter, independently scrollable photos, and no default untitled text.
  */
 export default function JournalScreen() {
   const router = useRouter();
   const [selectedDay, setSelectedDay] = useState('28');
   const [entries, setEntries] = useState([]);
+  const [notebooks, setNotebooks] = useState([]);
+  const [selectedNotebookId, setSelectedNotebookId] = useState(null); // null = All
+  const [filterModalVisible, setFilterModalVisible] = useState(false);
 
-  // Fetch real entries from SQLite whenever the screen gains focus
+  // Fetch entries from SQLite whenever the screen gains focus
   useFocusEffect(
     useCallback(() => {
-      loadDatabaseEntries();
-    }, [])
+      loadNotebooks();
+      loadDatabaseEntries(selectedNotebookId);
+    }, [selectedNotebookId])
   );
 
-  const loadDatabaseEntries = () => {
+  const loadNotebooks = () => {
     try {
-      const records = getAllEntries();
+      const records = getAllNotebooks();
+      setNotebooks(records);
+    } catch (error) {
+      console.error('Failed to load notebooks:', error);
+    }
+  };
+
+  const loadDatabaseEntries = (notebookId) => {
+    try {
+      const records = notebookId
+        ? getEntriesByNotebook(notebookId)
+        : getAllEntries();
       setEntries(records);
     } catch (error) {
       console.error('Failed to load entries from SQLite:', error);
@@ -84,20 +99,37 @@ export default function JournalScreen() {
     <SafeAreaView style={styles.safeArea}>
       {/* Top Header */}
       <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <View style={styles.notebookIconBox}>
+        <TouchableOpacity
+          style={styles.headerLeft}
+          activeOpacity={0.7}
+          onPress={() => setFilterModalVisible(true)}
+        >
+          <View
+            style={[
+              styles.notebookIconBox,
+              selectedNotebookId && {
+                backgroundColor:
+                  notebooks.find((n) => String(n.id) === String(selectedNotebookId))
+                    ?.coverColor || Colors.accentPill,
+              },
+            ]}
+          >
             <Text style={styles.notebookIcon}>≡</Text>
           </View>
           <View>
             <View style={styles.notebookTitleRow}>
-              <Text style={styles.notebookTitle}>daily things</Text>
+              <Text style={styles.notebookTitle}>
+                {selectedNotebookId
+                  ? notebooks.find((n) => String(n.id) === String(selectedNotebookId))?.name || 'notebook'
+                  : 'all notebooks'}
+              </Text>
               <Text style={styles.dropdownArrow}>▾</Text>
             </View>
             <Text style={styles.notesCount}>
               {entries.length} {entries.length === 1 ? 'note' : 'notes'}
             </Text>
           </View>
-        </View>
+        </TouchableOpacity>
 
         <View style={styles.headerRight}>
           <TouchableOpacity style={styles.iconCircle} activeOpacity={0.7}>
@@ -356,6 +388,84 @@ export default function JournalScreen() {
           <Text style={styles.searchIcon}>Q</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Notebook Filter Modal */}
+      <Modal
+        visible={filterModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setFilterModalVisible(false)}
+      >
+        <TouchableOpacity
+          style={styles.filterBackdrop}
+          activeOpacity={1}
+          onPress={() => setFilterModalVisible(false)}
+        >
+          <View style={styles.filterSheet}>
+            <Text style={styles.filterTitle}>filter by notebook</Text>
+
+            {/* All notebooks option */}
+            <TouchableOpacity
+              style={[
+                styles.filterOption,
+                !selectedNotebookId && styles.filterOptionSelected,
+              ]}
+              onPress={() => {
+                setSelectedNotebookId(null);
+                setFilterModalVisible(false);
+              }}
+            >
+              <View style={styles.filterDot} />
+              <Text
+                style={[
+                  styles.filterOptionText,
+                  !selectedNotebookId && styles.filterOptionTextSelected,
+                ]}
+              >
+                all notebooks
+              </Text>
+              {!selectedNotebookId && (
+                <Text style={styles.filterCheckmark}>✓</Text>
+              )}
+            </TouchableOpacity>
+
+            {notebooks.map((nb) => {
+              const isSelected = String(selectedNotebookId) === String(nb.id);
+              return (
+                <TouchableOpacity
+                  key={nb.id}
+                  style={[
+                    styles.filterOption,
+                    isSelected && styles.filterOptionSelected,
+                  ]}
+                  onPress={() => {
+                    setSelectedNotebookId(nb.id);
+                    setFilterModalVisible(false);
+                  }}
+                >
+                  <View
+                    style={[
+                      styles.filterDot,
+                      { backgroundColor: nb.coverColor || Colors.accentPill },
+                    ]}
+                  />
+                  <Text
+                    style={[
+                      styles.filterOptionText,
+                      isSelected && styles.filterOptionTextSelected,
+                    ]}
+                  >
+                    {nb.name}
+                  </Text>
+                  {isSelected && (
+                    <Text style={styles.filterCheckmark}>✓</Text>
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -689,5 +799,66 @@ const styles = StyleSheet.create({
   },
   searchIcon: {
     fontSize: 16,
+  },
+  // ── Notebook Filter Modal ───────────────────────────────────────────────────
+  filterBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'flex-start',
+    paddingTop: 90,
+    paddingHorizontal: 20,
+  },
+  filterSheet: {
+    backgroundColor: '#FAF7F0',
+    borderRadius: 18,
+    padding: 20,
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowOffset: { width: 0, height: 6 },
+    shadowRadius: 16,
+  },
+  filterTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#8C8078',
+    fontFamily: 'Courier',
+    marginBottom: 14,
+    textTransform: 'lowercase',
+    letterSpacing: 0.5,
+  },
+  filterOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    gap: 10,
+    marginBottom: 2,
+  },
+  filterOptionSelected: {
+    backgroundColor: 'rgba(0,0,0,0.05)',
+  },
+  filterDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#C9C0B4',
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.08)',
+  },
+  filterOptionText: {
+    flex: 1,
+    fontSize: 14,
+    color: '#5C5248',
+    fontFamily: 'Courier',
+  },
+  filterOptionTextSelected: {
+    fontWeight: '700',
+    color: '#3E3834',
+  },
+  filterCheckmark: {
+    fontSize: 14,
+    color: '#3E3834',
+    fontWeight: '700',
   },
 });

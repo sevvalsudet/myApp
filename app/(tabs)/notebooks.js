@@ -1,26 +1,134 @@
-import React from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Colors } from '../../constants/colors';
-import { MOCK_NOTEBOOKS } from '../../constants/mockData';
+import {
+  getAllNotebooks,
+  createNotebook,
+  updateNotebook,
+  deleteNotebook,
+} from '../../database/db';
+import NotebookFormModal from '../../components/NotebookFormModal';
 
 /**
  * 3. Notebooks Screen
- * Footnotes-inspired cozy wooden bookshelf displaying personal journals
+ * Cozy wooden bookshelf displaying all SQLite notebooks.
+ * Supports creating, opening, editing, and safely deleting notebooks.
  */
 export default function NotebooksScreen() {
   const router = useRouter();
+  const [notebooks, setNotebooks] = useState([]);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [editingNotebook, setEditingNotebook] = useState(null);
 
-  // Divide notebooks into shelves of 2 items each
-  const shelf1 = [MOCK_NOTEBOOKS[0], MOCK_NOTEBOOKS[1]];
-  const shelf2 = [MOCK_NOTEBOOKS[2], { isNew: true }];
+  useFocusEffect(
+    useCallback(() => {
+      loadNotebooks();
+    }, [])
+  );
+
+  const loadNotebooks = () => {
+    try {
+      const records = getAllNotebooks();
+      setNotebooks(records);
+    } catch (error) {
+      console.error('Failed to load notebooks:', error);
+    }
+  };
+
+  const handleOpenCreate = () => {
+    setEditingNotebook(null);
+    setModalVisible(true);
+  };
+
+  const handleOpenEdit = (notebook) => {
+    setEditingNotebook(notebook);
+    setModalVisible(true);
+  };
+
+  const handleSaveNotebook = ({ name, coverColor }) => {
+    try {
+      if (editingNotebook) {
+        updateNotebook(editingNotebook.id, { name, coverColor });
+      } else {
+        createNotebook({ name, coverColor });
+      }
+      setModalVisible(false);
+      setEditingNotebook(null);
+      loadNotebooks();
+    } catch (error) {
+      console.error('Failed to save notebook:', error);
+      Alert.alert('Error', 'Could not save notebook. Please try again.');
+    }
+  };
+
+  const handleConfirmDelete = (notebook) => {
+    if (notebooks.length <= 1) {
+      Alert.alert(
+        'Cannot Delete',
+        'You need at least one notebook to keep your entries organized.'
+      );
+      return;
+    }
+
+    const fallback = notebooks.find((n) => n.id !== notebook.id);
+    const count = notebook.noteCount || 0;
+    const msg =
+      count > 0
+        ? `This notebook has ${count} ${count === 1 ? 'entry' : 'entries'}. Deleting "${notebook.name}" will NOT delete your entries — they will be moved to "${fallback?.name || 'another notebook'}".`
+        : `Are you sure you want to delete "${notebook.name}"?`;
+
+    Alert.alert('Delete Notebook', msg, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          try {
+            deleteNotebook(notebook.id);
+            loadNotebooks();
+          } catch (err) {
+            console.error('Failed to delete notebook:', err);
+            Alert.alert('Error', 'Could not delete notebook.');
+          }
+        },
+      },
+    ]);
+  };
+
+  const handleNotebookOptions = (notebook) => {
+    Alert.alert(notebook.name, 'Choose an action', [
+      {
+        text: 'Open Notebook',
+        onPress: () => router.push(`/notebook/${notebook.id}`),
+      },
+      {
+        text: 'Edit Name & Color',
+        onPress: () => handleOpenEdit(notebook),
+      },
+      {
+        text: 'Delete Notebook',
+        style: 'destructive',
+        onPress: () => handleConfirmDelete(notebook),
+      },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  // Build shelves of 2: real notebooks + "new" card
+  const shelfItems = [...notebooks, { isNew: true }];
+  const shelves = [];
+  for (let i = 0; i < shelfItems.length; i += 2) {
+    shelves.push(shelfItems.slice(i, i + 2));
+  }
 
   const renderNotebook = (item) => {
     if (item.isNew) {
@@ -29,14 +137,12 @@ export default function NotebooksScreen() {
           key="new-notebook"
           style={styles.notebookWrapper}
           activeOpacity={0.7}
-          onPress={() => router.push('/entry/create')}
+          onPress={handleOpenCreate}
         >
-          {/* Empty Book Card */}
           <View style={styles.newBookCover}>
             <Text style={styles.plusSign}>+</Text>
             <Text style={styles.newBookLabel}>new</Text>
           </View>
-          {/* Label under the shelf */}
           <View style={styles.bookLabelContainer}>
             <Text style={styles.bookTitle}>new notebook</Text>
             <Text style={styles.bookMeta}>tap to create</Text>
@@ -45,36 +151,43 @@ export default function NotebooksScreen() {
       );
     }
 
+    const noteCount = item.noteCount || 0;
+
     return (
       <TouchableOpacity
         key={item.id}
         style={styles.notebookWrapper}
         activeOpacity={0.8}
-        onPress={() => router.push('/(tabs)/journal')}
+        onPress={() => router.push(`/notebook/${item.id}`)}
+        onLongPress={() => handleNotebookOptions(item)}
       >
         {/* Book Cover */}
         <View style={[styles.bookCover, { backgroundColor: item.coverColor }]}>
-          {/* Spine crease line */}
           <View style={styles.bookSpine} />
 
-          {/* Book Content Preview */}
+          {/* Options button */}
+          <TouchableOpacity
+            style={styles.bookMoreBtn}
+            onPress={() => handleNotebookOptions(item)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Text style={styles.bookMoreText}>···</Text>
+          </TouchableOpacity>
+
           <View style={styles.bookCoverContent}>
             <Text style={styles.bookCoverTitle} numberOfLines={2}>
-              {item.title}
+              {item.name}
             </Text>
-            <View style={styles.bookBadge}>
-              <Text style={styles.bookBadgeText}>{item.noteCount} notes</Text>
-            </View>
           </View>
         </View>
 
         {/* Label under the shelf */}
         <View style={styles.bookLabelContainer}>
           <Text style={styles.bookTitle} numberOfLines={1}>
-            {item.title}
+            {item.name}
           </Text>
           <Text style={styles.bookMeta}>
-            {item.noteCount} note{item.noteCount > 1 ? 's' : ''} ···
+            {noteCount} {noteCount === 1 ? 'note' : 'notes'}
           </Text>
         </View>
       </TouchableOpacity>
@@ -87,45 +200,49 @@ export default function NotebooksScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Top Header */}
+        {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>notebooks</Text>
-          <View style={styles.headerRight}>
-            <TouchableOpacity style={styles.headerIcon}>
-              <Text style={styles.headerEmoji}>•</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.headerIcon}>
-              <Text style={styles.headerEmoji}>*</Text>
-            </TouchableOpacity>
+          <View>
+            <Text style={styles.headerTitle}>notebooks</Text>
+            <Text style={styles.headerSub}>
+              {notebooks.length}{' '}
+              {notebooks.length === 1 ? 'collection' : 'collections'}
+            </Text>
           </View>
+          <TouchableOpacity
+            style={styles.headerAddBtn}
+            onPress={handleOpenCreate}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.headerAddText}>+ new</Text>
+          </TouchableOpacity>
         </View>
 
-        {/* Shelf 1 */}
-        <View style={styles.shelfRowContainer}>
-          <View style={styles.booksRow}>
-            {shelf1.map(renderNotebook)}
+        {/* Dynamic wooden shelves */}
+        {shelves.map((shelf, index) => (
+          <View key={`shelf-${index}`} style={styles.shelfRowContainer}>
+            <View style={styles.booksRow}>
+              {shelf.map(renderNotebook)}
+              {shelf.length === 1 && <View style={styles.notebookSpacer} />}
+            </View>
+            <View style={styles.woodenShelf}>
+              <View style={styles.shelfTopEdge} />
+              <View style={styles.shelfFrontEdge} />
+              <View style={styles.shelfShadow} />
+            </View>
           </View>
-          {/* 3D Wooden Shelf Plank */}
-          <View style={styles.woodenShelf}>
-            <View style={styles.shelfTopEdge} />
-            <View style={styles.shelfFrontEdge} />
-            <View style={styles.shelfShadow} />
-          </View>
-        </View>
-
-        {/* Shelf 2 */}
-        <View style={styles.shelfRowContainer}>
-          <View style={styles.booksRow}>
-            {shelf2.map(renderNotebook)}
-          </View>
-          {/* 3D Wooden Shelf Plank */}
-          <View style={styles.woodenShelf}>
-            <View style={styles.shelfTopEdge} />
-            <View style={styles.shelfFrontEdge} />
-            <View style={styles.shelfShadow} />
-          </View>
-        </View>
+        ))}
       </ScrollView>
+
+      <NotebookFormModal
+        visible={modalVisible}
+        initialNotebook={editingNotebook}
+        onClose={() => {
+          setModalVisible(false);
+          setEditingNotebook(null);
+        }}
+        onSave={handleSaveNotebook}
+      />
     </SafeAreaView>
   );
 }
@@ -153,22 +270,25 @@ const styles = StyleSheet.create({
     fontFamily: 'Courier',
     letterSpacing: -0.5,
   },
-  headerRight: {
-    flexDirection: 'row',
-    gap: 10,
+  headerSub: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    fontFamily: 'Courier',
+    marginTop: 2,
   },
-  headerIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: Colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
+  headerAddBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 18,
+    backgroundColor: Colors.accentPill,
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  headerEmoji: {
-    fontSize: 16,
+  headerAddText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.primaryDark,
+    fontFamily: 'Courier',
   },
   shelfRowContainer: {
     marginBottom: 36,
@@ -182,6 +302,9 @@ const styles = StyleSheet.create({
   notebookWrapper: {
     width: 140,
     alignItems: 'center',
+  },
+  notebookSpacer: {
+    width: 140,
   },
   bookCover: {
     width: 130,
@@ -206,10 +329,27 @@ const styles = StyleSheet.create({
     width: 2,
     backgroundColor: 'rgba(0,0,0,0.08)',
   },
+  bookMoreBtn: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    zIndex: 10,
+    backgroundColor: 'rgba(255,255,255,0.55)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  bookMoreText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.primaryDark,
+    letterSpacing: 0.5,
+  },
   bookCoverContent: {
     flex: 1,
     padding: 14,
     paddingLeft: 18,
+    paddingTop: 28,
     justifyContent: 'space-between',
   },
   bookCoverTitle: {
@@ -217,19 +357,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.primaryDark,
     fontFamily: 'Courier',
-    marginTop: 8,
-  },
-  bookBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255,255,255,0.6)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  bookBadgeText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: Colors.primaryDark,
   },
   newBookCover: {
     width: 130,
@@ -259,7 +386,7 @@ const styles = StyleSheet.create({
   },
   shelfTopEdge: {
     height: 6,
-    backgroundColor: '#D1B28C', // Highlight top of wooden shelf
+    backgroundColor: '#D1B28C',
     borderTopLeftRadius: 3,
     borderTopRightRadius: 3,
   },

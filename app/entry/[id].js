@@ -140,7 +140,7 @@ export default function EntryDetailScreen() {
         {/* Notebook Tag */}
         <View style={styles.notebookBadge}>
           <Text style={styles.notebookBadgeText}>
-            {entry.notebookId || 'daily things'}
+            {entry.notebookName || entry.notebookId || 'daily things'}
           </Text>
         </View>
 

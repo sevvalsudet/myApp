@@ -15,16 +15,8 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { createEntry, getEntryById, updateEntry } from '../../database/db';
+import { createEntry, getEntryById, updateEntry, getAllNotebooks } from '../../database/db';
 import { saveImageLocally, parsePhotoUris } from '../../utils/fileUtils';
-
-// Available notebooks
-const NOTEBOOKS = [
-  'daily things',
-  'i dont know',
-  'movie / book',
-  'travel & thoughts',
-];
 
 // Clean monochrome moods (no colored emojis)
 const MONO_MOODS = [
@@ -45,14 +37,17 @@ const MAX_PHOTOS = 5;
 export default function CreateEntryScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { id } = useLocalSearchParams();
+  const { id, notebookId: paramNotebookId } = useLocalSearchParams();
   const isEditing = Boolean(id);
+
+  // Notebooks from SQLite
+  const [notebooks, setNotebooks] = useState([]);
 
   // Form states
   const [title, setTitle] = useState('');
   const [showTitleInput, setShowTitleInput] = useState(false);
   const [content, setContent] = useState('');
-  const [selectedNotebook, setSelectedNotebook] = useState('daily things');
+  const [selectedNotebook, setSelectedNotebook] = useState(null); // stores string ID
   const [selectedMood, setSelectedMood] = useState('calm');
   const [photos, setPhotos] = useState([]); // Up to 5 photo URIs
 
@@ -92,8 +87,18 @@ export default function CreateEntryScreen() {
     };
   }, []);
 
-  // Load existing entry if in editing mode
+  // Load notebooks and existing entry (if editing)
   useEffect(() => {
+    const loadedNotebooks = getAllNotebooks();
+    setNotebooks(loadedNotebooks);
+
+    // Determine default notebook
+    const defaultId = paramNotebookId
+      ? String(paramNotebookId)
+      : loadedNotebooks[0]
+      ? String(loadedNotebooks[0].id)
+      : null;
+
     if (isEditing) {
       try {
         const existingEntry = getEntryById(id);
@@ -103,7 +108,11 @@ export default function CreateEntryScreen() {
             setShowTitleInput(true);
           }
           setContent(existingEntry.content || '');
-          setSelectedNotebook(existingEntry.notebookId || 'daily things');
+          setSelectedNotebook(
+            existingEntry.notebookId
+              ? String(existingEntry.notebookId)
+              : defaultId
+          );
           setSelectedMood(existingEntry.mood || 'calm');
 
           if (existingEntry.photoUri) {
@@ -128,6 +137,7 @@ export default function CreateEntryScreen() {
         console.error('Failed to load entry for editing:', error);
       }
     } else {
+      setSelectedNotebook(defaultId);
       const now = new Date();
       setFormattedTime(
         now.toLocaleTimeString([], {
@@ -136,7 +146,15 @@ export default function CreateEntryScreen() {
         })
       );
     }
-  }, [id, isEditing]);
+  }, [id, isEditing, paramNotebookId]);
+
+  // Derive active notebook name for display
+  const activeNotebookObj = notebooks.find(
+    (n) => String(n.id) === String(selectedNotebook)
+  );
+  const activeNotebookName = activeNotebookObj
+    ? activeNotebookObj.name
+    : notebooks[0]?.name || 'daily things';
 
   /**
    * Pick photos from device gallery (up to remaining limit of 5)
@@ -291,7 +309,7 @@ export default function CreateEntryScreen() {
             activeOpacity={0.7}
           >
             <View style={styles.notebookTitleRow}>
-              <Text style={styles.notebookTitleText}>{selectedNotebook}</Text>
+              <Text style={styles.notebookTitleText}>{activeNotebookName}</Text>
               <Text style={styles.notebookDropdownChevron}>⌵</Text>
             </View>
             <View style={styles.timeLocationRow}>
@@ -632,28 +650,41 @@ export default function CreateEntryScreen() {
         >
           <View style={styles.modalSheet}>
             <Text style={styles.modalTitle}>Select Notebook</Text>
-            {NOTEBOOKS.map((nb) => {
-              const isSelected = selectedNotebook === nb;
+            {notebooks.map((nb) => {
+              const nbIdStr = String(nb.id);
+              const isSelected = String(selectedNotebook) === nbIdStr;
               return (
                 <TouchableOpacity
-                  key={nb}
+                  key={nbIdStr}
                   style={[
                     styles.notebookOptionItem,
                     isSelected && styles.notebookOptionSelected,
                   ]}
                   onPress={() => {
-                    setSelectedNotebook(nb);
+                    setSelectedNotebook(nbIdStr);
                     setNotebookModalVisible(false);
                   }}
                 >
-                  <Text
-                    style={[
-                      styles.notebookOptionText,
-                      isSelected && styles.notebookOptionTextSelected,
-                    ]}
-                  >
-                    {nb}
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <View
+                      style={{
+                        width: 12,
+                        height: 12,
+                        borderRadius: 6,
+                        backgroundColor: nb.coverColor || '#E6DCBF',
+                        borderWidth: 1,
+                        borderColor: 'rgba(0,0,0,0.1)',
+                      }}
+                    />
+                    <Text
+                      style={[
+                        styles.notebookOptionText,
+                        isSelected && styles.notebookOptionTextSelected,
+                      ]}
+                    >
+                      {nb.name}
+                    </Text>
+                  </View>
                   {isSelected && (
                     <Text style={styles.notebookCheckmark}>✓</Text>
                   )}

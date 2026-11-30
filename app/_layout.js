@@ -42,6 +42,14 @@ export default function RootLayout() {
             animation: 'slide_from_right',
           }}
         />
+
+        {/* Notebook Detail Screen */}
+        <Stack.Screen
+          name="notebook/[id]"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
       </Stack>
     </>
   );
