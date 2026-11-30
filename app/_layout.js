@@ -50,6 +50,14 @@ export default function RootLayout() {
             animation: 'slide_from_right',
           }}
         />
+
+        {/* Calendar Date Detail Screen */}
+        <Stack.Screen
+          name="calendar/[date]"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
       </Stack>
     </>
   );

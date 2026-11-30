@@ -37,7 +37,7 @@ const MAX_PHOTOS = 5;
 export default function CreateEntryScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { id, notebookId: paramNotebookId } = useLocalSearchParams();
+  const { id, notebookId: paramNotebookId, calendarDate } = useLocalSearchParams();
   const isEditing = Boolean(id);
 
   // Notebooks from SQLite
@@ -259,10 +259,27 @@ export default function CreateEntryScreen() {
         });
         router.back();
       } else {
+        let targetCreatedAt = new Date().toISOString();
+        if (calendarDate && typeof calendarDate === 'string') {
+          const parts = calendarDate.split('-').map(Number);
+          if (parts.length === 3 && !parts.some(Number.isNaN)) {
+            const now = new Date();
+            const targetDate = new Date(
+              parts[0],
+              parts[1] - 1,
+              parts[2],
+              now.getHours(),
+              now.getMinutes(),
+              now.getSeconds()
+            );
+            targetCreatedAt = targetDate.toISOString();
+          }
+        }
+
         createEntry({
           title: trimmedTitle || '',
           content: trimmedContent || '(No content written)',
-          createdAt: new Date().toISOString(),
+          createdAt: targetCreatedAt,
           mood: selectedMood,
           notebookId: selectedNotebook,
           photoUri: serializedPhotoUri,
@@ -270,7 +287,11 @@ export default function CreateEntryScreen() {
           movieOfTheDay: movie.trim() || null,
           quote: quote.trim() || null,
         });
-        router.replace('/(tabs)/journal');
+        if (calendarDate) {
+          router.back();
+        } else {
+          router.replace('/(tabs)/journal');
+        }
       }
     } catch (error) {
       console.error('Save entry failed:', error);
