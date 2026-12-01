@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
   yearText: {
     fontSize: 12,
     color: Colors.textSecondary,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     marginBottom: 2,
   },
   monthHighlightContainer: {
@@ -241,7 +241,7 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '700',
     color: Colors.text,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
   },
   todayPill: {
     alignSelf: 'center',
@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
   todayPillText: {
     fontSize: 11,
     color: Colors.primaryDark,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     fontWeight: '600',
   },
   gridContainer: {
@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
   dayNumber: {
     fontSize: 15,
     color: Colors.textSecondary,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
   },
   dayNumberWithEntry: {
     color: Colors.primaryDark,
@@ -298,7 +298,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: Colors.primaryDark,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
   },
   activityDotRow: {
     flexDirection: 'row',

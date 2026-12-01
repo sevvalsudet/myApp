@@ -1,219 +1,292 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  TextInput,
-  Modal,
+  ScrollView,
   Platform,
-  KeyboardAvoidingView,
+  AppState,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { Feather } from '@expo/vector-icons';
 import { Colors } from '../../constants/colors';
+import {
+  getEventsByDate,
+  getUpcomingEvents,
+  toggleEventCompleted,
+} from '../../database/db';
+import { toLocalDateKey } from '../../utils/dateUtils';
+import EventFormModal from '../../components/EventFormModal';
 
-// 8 Mood options (All in English): 4 in top row, 4 in bottom row
-const DEFAULT_MOODS = [
-  // Top Row (4 items)
-  { id: 'happy', label: 'happy', face: '◠‿◠', color: '#FDE5B5' },
-  { id: 'amazing', label: 'amazing', face: '＾◡＾', color: '#FAD5C0' },
-  { id: 'sad', label: 'sad', face: '·︵·', color: '#D8E2ED' },
-  { id: 'tired', label: 'tired', face: '—‿—', color: '#E8DEFA' },
+function formatTodayHeading(dateObj) {
+  return dateObj.toLocaleDateString('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
 
-  // Bottom Row (4 items)
-  { id: 'calm', label: 'calm', face: '˘◡˘', color: '#D1E5F8' },
-  { id: 'thoughtful', label: 'thoughtful', face: '•‿•', color: '#D3EBD5' },
-  { id: 'skip', label: 'skip', face: '—', color: '#EBE7E1' },
-];
+function getTimeGreeting(dateObj) {
+  const hour = dateObj.getHours();
+  if (hour >= 5 && hour < 12) return 'Good Morning';
+  if (hour >= 12 && hour < 17) return 'Good Afternoon';
+  if (hour >= 17 && hour < 21) return 'Good Evening';
+  return 'Good Night';
+}
 
 /**
  * 1. Home Screen
- * Aesthetic personal diary home with prominent SF Pro date & 4x2 English mood grid
+ * Displays today's date, time-aware greeting with today's event summary,
+ * today's plans, upcoming events, and sticky bottom quick action buttons.
  */
 export default function HomeScreen() {
   const router = useRouter();
 
-  // Selected mood state — no mood pre-selected on app open
-  const [selectedMood, setSelectedMood] = useState(null);
+  const [todayDate, setTodayDate] = useState(() => new Date());
+  const todayKey = useMemo(() => toLocalDateKey(todayDate), [todayDate]);
+  const todayText = useMemo(() => formatTodayHeading(todayDate), [todayDate]);
+  const greetingText = useMemo(() => getTimeGreeting(todayDate), [todayDate]);
 
-  // Custom mood state
-  const [customMood, setCustomMood] = useState('');
-  const [isModalVisible, setIsModalVisible] = useState(false);
-  const [modalInputText, setModalInputText] = useState('');
+  const [todayEvents, setTodayEvents] = useState([]);
+  const [upcomingEvents, setUpcomingEvents] = useState([]);
+  const [eventModalVisible, setEventModalVisible] = useState(false);
 
-  // Handle standard mood selection
-  const handleSelectStandardMood = (moodId) => {
-    setSelectedMood(moodId);
-  };
+  const loadHomeData = useCallback(() => {
+    const now = new Date();
+    setTodayDate(now);
+    const currentKey = toLocalDateKey(now);
 
-  // Open modal to type / edit custom mood
-  const handleOpenCustomModal = () => {
-    setModalInputText(customMood);
-    setIsModalVisible(true);
-  };
+    const tomorrow = new Date(now);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const tomorrowKey = toLocalDateKey(tomorrow);
 
-  // Save custom mood from modal
-  const handleSaveCustomMood = () => {
-    const trimmed = modalInputText.trim();
-    if (trimmed) {
-      setCustomMood(trimmed.toLowerCase());
-      setSelectedMood('custom');
+    try {
+      setTodayEvents(getEventsByDate(currentKey));
+      setUpcomingEvents(getUpcomingEvents(tomorrowKey));
+    } catch (error) {
+      console.error('Failed to load home events:', error);
     }
-    setIsModalVisible(false);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadHomeData();
+    }, [loadHomeData])
+  );
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        loadHomeData();
+      }
+    });
+    return () => subscription.remove();
+  }, [loadHomeData]);
+
+  const handleToggleEvent = (eventId) => {
+    try {
+      toggleEventCompleted(eventId);
+      loadHomeData();
+    } catch (error) {
+      console.error('Failed to toggle event:', error);
+    }
   };
 
-  const isCustomSelected = selectedMood === 'custom';
+  const totalToday = todayEvents.length;
+  const completedToday = todayEvents.filter((e) => Boolean(e.isCompleted)).length;
+  const remainingToday = totalToday - completedToday;
+  const greetingSummary =
+    totalToday === 0
+      ? 'You have no events today'
+      : completedToday === 0
+      ? `You have ${totalToday} ${totalToday === 1 ? 'event' : 'events'} today`
+      : `${completedToday} completed · ${remainingToday} remaining today`;
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      {/* Main content area — flex: 1 to fill available space */}
-      <View style={styles.mainContent}>
-        {/* Top Minimal Header */}
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      {/* Main Scrollable Content */}
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Top Minimal Header: Settings icon on top right */}
         <View style={styles.topBar}>
-          <Text style={styles.appName}>fragments</Text>
           <TouchableOpacity
-            style={styles.profileBadge}
+            style={styles.settingsBtn}
             activeOpacity={0.7}
-            onPress={() => router.push('/entry/create')}
+            onPress={() => {}}
           >
-            <Text style={styles.profilePlus}>+</Text>
+            <Feather name="settings" size={18} color={Colors.primaryDark} />
           </TouchableOpacity>
         </View>
 
-        {/* Centered Large Date Section: SF Pro / System font */}
-        <View style={styles.dateCenteredSection}>
-          <Text style={styles.dayDateCombinedText}>
-            Saturday, 28 November 2026
-          </Text>
+        {/* Hero Section: Left-aligned Greeting -> Date -> Event Summary */}
+        <View style={styles.heroSection}>
+          <Text style={styles.greetingHeading}>{greetingText}</Text>
+          <Text style={styles.dayDateCombinedText}>{todayText}</Text>
+          <Text style={styles.greetingSummary}>{greetingSummary}</Text>
         </View>
 
-        {/* Middle area — vertically centers the mood card */}
-        <View style={styles.moodCenterWrapper}>
-          {/* Mood Reflection Card */}
-          <View style={styles.moodCard}>
-            <Text style={styles.greetingTitle}>Hi, how was your day?</Text>
-            <Text style={styles.greetingSubtitle}>
-              Select a feeling to capture the moment
-            </Text>
+        {/* Today's Plans */}
+        <View style={styles.sectionBlock}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>today's plans</Text>
+            <TouchableOpacity onPress={() => router.push('/(tabs)/planner')}>
+              <Text style={styles.sectionLink}>planner ›</Text>
+            </TouchableOpacity>
+          </View>
 
-            {/* 4x2 Mood Grid */}
-            <View style={styles.moodGrid}>
-              {/* 1 to 7: Standard Moods */}
-              {DEFAULT_MOODS.map((mood) => {
-                const isSelected = selectedMood === mood.id;
-                return (
+          {todayEvents.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <Text style={styles.emptyText}>
+                no plans scheduled for today
+              </Text>
+            </View>
+          ) : (
+            todayEvents.map((ev) => {
+              const isDone = Boolean(ev.isCompleted);
+              return (
+                <View
+                  key={ev.id}
+                  style={[styles.eventCard, isDone && styles.eventCardDone]}
+                >
                   <TouchableOpacity
-                    key={mood.id}
-                    style={[
-                      styles.moodBubble,
-                      { backgroundColor: mood.color },
-                      isSelected && styles.selectedMoodBubble,
-                    ]}
-                    onPress={() => handleSelectStandardMood(mood.id)}
+                    style={[styles.checkbox, isDone && styles.checkboxChecked]}
+                    onPress={() => handleToggleEvent(ev.id)}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    {isDone && <Text style={styles.checkboxTick}>✓</Text>}
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.eventInfo}
+                    onPress={() => router.push('/(tabs)/planner')}
                     activeOpacity={0.75}
                   >
-                    <Text style={styles.moodFace}>{mood.face}</Text>
+                    <View style={styles.eventMetaRow}>
+                      <Text style={styles.eventTime}>{ev.time}</Text>
+                      {Boolean(ev.reminder) && (
+                        <Text style={styles.reminderTag}>🔔</Text>
+                      )}
+                      {ev.notebookName ? (
+                        <Text style={styles.eventNotebook}>
+                          · {ev.notebookName}
+                        </Text>
+                      ) : null}
+                    </View>
                     <Text
                       style={[
-                        styles.moodLabel,
-                        isSelected && styles.selectedMoodLabel,
+                        styles.eventTitle,
+                        isDone && styles.eventTitleDone,
                       ]}
                       numberOfLines={1}
                     >
-                      {mood.label}
+                      {ev.title}
                     </Text>
                   </TouchableOpacity>
-                );
-              })}
-
-              {/* 8: Custom Mood Bubble (Can be tapped anytime to set or change) */}
-              <TouchableOpacity
-                style={[
-                  styles.moodBubble,
-                  styles.customMoodBubble,
-                  isCustomSelected && styles.selectedMoodBubble,
-                ]}
-                onPress={handleOpenCustomModal}
-                activeOpacity={0.75}
-              >
-                <Text style={styles.moodFace}>
-                  {customMood ? '✦' : '✎'}
-                </Text>
-                <Text
-                  style={[
-                    styles.moodLabel,
-                    isCustomSelected && styles.selectedMoodLabel,
-                  ]}
-                  numberOfLines={1}
-                >
-                  {customMood ? customMood : '+ custom'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+                </View>
+              );
+            })
+          )}
         </View>
 
-        {/* Write Button — pinned at the bottom, just above navbar */}
+        <View style={styles.sectionDivider} />
+
+        {/* Upcoming Events */}
+        <View style={styles.sectionBlock}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>upcoming events</Text>
+            <TouchableOpacity onPress={() => router.push('/(tabs)/planner')}>
+              <Text style={styles.sectionLink}>see all ›</Text>
+            </TouchableOpacity>
+          </View>
+
+          {upcomingEvents.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <Text style={styles.emptyText}>
+                no upcoming events on the horizon
+              </Text>
+            </View>
+          ) : (
+            upcomingEvents.map((ev) => {
+              const isDone = Boolean(ev.isCompleted);
+              return (
+                <View
+                  key={ev.id}
+                  style={[styles.eventCard, isDone && styles.eventCardDone]}
+                >
+                  <TouchableOpacity
+                    style={[styles.checkbox, isDone && styles.checkboxChecked]}
+                    onPress={() => handleToggleEvent(ev.id)}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    {isDone && <Text style={styles.checkboxTick}>✓</Text>}
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.eventInfo}
+                    onPress={() => router.push('/(tabs)/planner')}
+                    activeOpacity={0.75}
+                  >
+                    <View style={styles.eventMetaRow}>
+                      <Text style={styles.eventTime}>
+                        {ev.date} · {ev.time}
+                      </Text>
+                      {Boolean(ev.reminder) && (
+                        <Text style={styles.reminderTag}>🔔</Text>
+                      )}
+                      {ev.notebookName ? (
+                        <Text style={styles.eventNotebook}>
+                          · {ev.notebookName}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <Text
+                      style={[
+                        styles.eventTitle,
+                        isDone && styles.eventTitleDone,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {ev.title}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              );
+            })
+          )}
+        </View>
+      </ScrollView>
+
+      {/* Sticky Bottom Quick Action Buttons (always visible on scroll) */}
+      <View style={styles.stickyBottomBar}>
         <TouchableOpacity
-          style={styles.newEntryButton}
+          style={styles.quickPrimaryBtn}
           onPress={() => router.push('/entry/create')}
           activeOpacity={0.85}
         >
-          <Text style={styles.newEntryButtonIcon}>+</Text>
-          <Text style={styles.newEntryButtonText}>write today's fragment</Text>
+          <Text style={styles.quickPrimaryText}>+ new entry</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.quickSecondaryBtn}
+          onPress={() => setEventModalVisible(true)}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.quickSecondaryText}>+ add event</Text>
         </TouchableOpacity>
       </View>
 
-      {/* Modal for Typing / Changing Custom Mood */}
-      <Modal
-        visible={isModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setIsModalVisible(false)}
-      >
-        <KeyboardAvoidingView
-          style={styles.modalOverlay}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>How are you feeling?</Text>
-            <Text style={styles.modalSubtitle}>
-              Type your own mood or emotion for today
-            </Text>
-
-            <TextInput
-              style={styles.modalTextInput}
-              placeholder="e.g. grateful, excited, nostalgic..."
-              placeholderTextColor={Colors.textMuted}
-              value={modalInputText}
-              onChangeText={setModalInputText}
-              autoFocus
-              maxLength={24}
-              returnKeyType="done"
-              onSubmitEditing={handleSaveCustomMood}
-            />
-
-            <View style={styles.modalButtonsRow}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={() => setIsModalVisible(false)}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.modalCancelBtnText}>Cancel</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.modalSaveBtn}
-                onPress={handleSaveCustomMood}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.modalSaveBtnText}>Set Mood</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+      <EventFormModal
+        visible={eventModalVisible}
+        defaultDate={todayKey}
+        onClose={() => setEventModalVisible(false)}
+        onSaved={loadHomeData}
+      />
     </SafeAreaView>
   );
 }
@@ -223,25 +296,21 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
-  mainContent: {
+  scrollView: {
     flex: 1,
+  },
+  scrollContent: {
     paddingHorizontal: 20,
+    paddingBottom: 24,
   },
   topBar: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     alignItems: 'center',
     marginBottom: 4,
     marginTop: 10,
   },
-  appName: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: Colors.text,
-    fontFamily: 'Courier',
-    letterSpacing: -0.5,
-  },
-  profileBadge: {
+  settingsBtn: {
     width: 38,
     height: 38,
     borderRadius: 19,
@@ -251,202 +320,194 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  profilePlus: {
-    fontSize: 18,
-    color: Colors.text,
-    fontWeight: '600',
+  heroSection: {
+    alignItems: 'flex-start',
+    marginTop: 8,
+    marginBottom: 34,
   },
-  dateCenteredSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 40,
-    marginBottom: 8,
-  },
-  dayDateCombinedText: {
-    fontSize: 22,
+  greetingHeading: {
+    fontSize: 28,
     fontWeight: '700',
-    color: Colors.text,
+    color: Colors.primaryDark,
     fontFamily: Platform.select({
       ios: 'System',
-      default: 'Helvetica Neue',
+      android: 'sans-serif',
+      default: 'System',
     }),
     letterSpacing: -0.4,
-    textAlign: 'center',
   },
-  moodCenterWrapper: {
-    flex: 1,
-    justifyContent: 'center',
+  dayDateCombinedText: {
+    fontSize: 17,
+    fontWeight: '500',
+    color: Colors.textSecondary,
+    fontFamily: Platform.select({
+      ios: 'System',
+      android: 'sans-serif',
+      default: 'System',
+    }),
+    textAlign: 'left',
+    marginTop: 4,
   },
-  moodCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: 22,
+  greetingSummary: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: Colors.primaryDark,
+    fontFamily: Platform.select({
+      ios: 'System',
+      android: 'sans-serif',
+      default: 'System',
+    }),
+    textAlign: 'left',
+    marginTop: 18,
+  },
+  sectionDivider: {
+    height: 1,
+    backgroundColor: Colors.border,
+    marginBottom: 22,
+  },
+  sectionBlock: {
+    marginBottom: 22,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  sectionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.text,
+    fontFamily: 'System',
+  },
+  sectionLink: {
+    fontSize: 12,
+    color: Colors.primary,
+    fontFamily: 'System',
+    fontWeight: '600',
+  },
+  emptyCard: {
+    backgroundColor: Colors.surfaceCard,
+    borderRadius: 14,
     padding: 16,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: Colors.border,
-    shadowColor: '#000',
-    shadowOpacity: 0.03,
-    shadowOffset: { width: 0, height: 3 },
-    shadowRadius: 8,
+    borderColor: Colors.borderSubtle,
   },
-  greetingTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: Colors.text,
-    marginBottom: 2,
-    fontFamily: 'Courier',
-  },
-  greetingSubtitle: {
+  emptyText: {
     fontSize: 12,
-    color: Colors.textSecondary,
-    marginBottom: 16,
-    fontFamily: 'Courier',
-  },
-  moodGrid: {
-    width: '100%',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    rowGap: 10,
-  },
-  moodBubble: {
-    width: '23%',
-    height: 68,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 4,
-    borderWidth: 1.5,
-    borderColor: 'transparent',
-  },
-  customMoodBubble: {
-    backgroundColor: Colors.surfaceWarm,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-  },
-  selectedMoodBubble: {
-    borderColor: Colors.primaryDark,
-    borderWidth: 2,
-    transform: [{ scale: 1.05 }],
-  },
-  moodFace: {
-    fontSize: 16,
-    color: Colors.primaryDark,
-    fontWeight: '700',
-    marginBottom: 4,
-  },
-  moodLabel: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-    fontFamily: 'Courier',
+    color: Colors.textMuted,
+    fontFamily: 'System',
     textAlign: 'center',
   },
-  selectedMoodLabel: {
-    color: Colors.primaryDark,
-    fontWeight: '700',
-  },
-  newEntryButton: {
-    backgroundColor: Colors.primary,
+  eventCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    borderRadius: 30,
-    marginBottom: 16,
-    shadowColor: Colors.primaryDark,
-    shadowOpacity: 0.15,
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 8,
-  },
-  newEntryButtonIcon: {
-    fontSize: 16,
-    color: '#FFFFFF',
-    marginRight: 8,
-    fontWeight: 'bold',
-  },
-  newEntryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '600',
-    fontFamily: 'Courier',
-    letterSpacing: 0.2,
-  },
-
-  // Modal styles for custom mood input
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-  },
-  modalCard: {
-    width: '100%',
     backgroundColor: Colors.surface,
-    borderRadius: 22,
-    padding: 22,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 8,
     borderWidth: 1,
     borderColor: Colors.border,
-    shadowColor: '#000',
-    shadowOpacity: 0.15,
-    shadowOffset: { width: 0, height: 6 },
-    shadowRadius: 14,
+    gap: 12,
   },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: Colors.text,
-    fontFamily: 'Courier',
-    marginBottom: 4,
+  eventCardDone: {
+    opacity: 0.65,
+    backgroundColor: Colors.surfaceCard,
   },
-  modalSubtitle: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    fontFamily: 'Courier',
-    marginBottom: 16,
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    borderColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  modalTextInput: {
-    height: 44,
-    backgroundColor: Colors.surfaceWarm,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    fontSize: 14,
-    color: Colors.text,
-    fontFamily: 'Courier',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    marginBottom: 18,
+  checkboxChecked: {
+    backgroundColor: Colors.primaryDark,
+    borderColor: Colors.primaryDark,
   },
-  modalButtonsRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 10,
-  },
-  modalCancelBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    backgroundColor: Colors.surfaceWarm,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  modalCancelBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-    fontFamily: 'Courier',
-  },
-  modalSaveBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 12,
-    backgroundColor: Colors.primary,
-  },
-  modalSaveBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
+  checkboxTick: {
     color: '#FFFFFF',
-    fontFamily: 'Courier',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  eventInfo: {
+    flex: 1,
+  },
+  eventMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 2,
+  },
+  eventTime: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.primary,
+    fontFamily: 'System',
+  },
+  reminderTag: {
+    fontSize: 10,
+  },
+  eventNotebook: {
+    fontSize: 10,
+    color: Colors.textMuted,
+    fontFamily: 'System',
+  },
+  eventTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.text,
+    fontFamily: 'System',
+  },
+  eventTitleDone: {
+    textDecorationLine: 'line-through',
+    color: Colors.textMuted,
+  },
+  stickyBottomBar: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 14,
+    backgroundColor: Colors.background,
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderSubtle,
+  },
+  quickPrimaryBtn: {
+    flex: 1,
+    backgroundColor: Colors.primary,
+    paddingVertical: 14,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: Colors.primaryDark,
+    shadowOpacity: 0.12,
+    shadowOffset: { width: 0, height: 3 },
+    shadowRadius: 6,
+  },
+  quickPrimaryText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+    fontFamily: 'System',
+  },
+  quickSecondaryBtn: {
+    flex: 1,
+    backgroundColor: Colors.surface,
+    paddingVertical: 14,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  quickSecondaryText: {
+    color: Colors.primaryDark,
+    fontSize: 13,
+    fontWeight: '700',
+    fontFamily: 'System',
   },
 });

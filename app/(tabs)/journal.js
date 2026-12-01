@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -14,18 +14,24 @@ import { Colors } from '../../constants/colors';
 import { getAllEntries, getAllNotebooks, getEntriesByNotebook } from '../../database/db';
 import EmptyState from '../../components/EmptyState';
 import { parsePhotoUris } from '../../utils/fileUtils';
+import { toLocalDateKey, MONTH_NAMES } from '../../utils/dateUtils';
 
-// Days strip for visual journal timeline
-const DATES = [
-  { day: '21', weekday: 'Fri' },
-  { day: '22', weekday: 'Sat' },
-  { day: '23', weekday: 'Sun' },
-  { day: '24', weekday: 'Mon' },
-  { day: '25', weekday: 'Tue' },
-  { day: '26', weekday: 'Wed' },
-  { day: '27', weekday: 'Thu' },
-  { day: '28', weekday: 'Today', isToday: true },
-];
+// Build dynamic list of recent days up to today
+function buildRecentDates(daysCount = 14) {
+  const today = new Date();
+  const list = [];
+  for (let i = daysCount - 1; i >= 0; i -= 1) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    list.push({
+      dateKey: toLocalDateKey(d),
+      day: String(d.getDate()),
+      monthShort: MONTH_NAMES[d.getMonth()].slice(0, 3).toLowerCase(),
+      isToday: i === 0,
+    });
+  }
+  return list;
+}
 
 // Helper to format ISO time string
 function formatEntryTime(isoString) {
@@ -57,19 +63,22 @@ function formatEntryDate(isoString) {
 /**
  * 2. Journal Screen
  * Displays real journal entries retrieved from SQLite database.
- * Supports notebook filter, independently scrollable photos, and no default untitled text.
+ * Supports notebook filter, live date strip filter, and independently scrollable photos.
  */
 export default function JournalScreen() {
   const router = useRouter();
-  const [selectedDay, setSelectedDay] = useState('28');
+  const dateStripRef = useRef(null);
+  const [recentDates, setRecentDates] = useState(() => buildRecentDates(14));
+  const [selectedDateKey, setSelectedDateKey] = useState(null); // null = All dates
   const [entries, setEntries] = useState([]);
   const [notebooks, setNotebooks] = useState([]);
   const [selectedNotebookId, setSelectedNotebookId] = useState(null); // null = All
   const [filterModalVisible, setFilterModalVisible] = useState(false);
 
-  // Fetch entries from SQLite whenever the screen gains focus
+  // Fetch entries & refresh dates whenever the screen gains focus
   useFocusEffect(
     useCallback(() => {
+      setRecentDates(buildRecentDates(14));
       loadNotebooks();
       loadDatabaseEntries(selectedNotebookId);
     }, [selectedNotebookId])
@@ -77,7 +86,7 @@ export default function JournalScreen() {
 
   const loadNotebooks = () => {
     try {
-      const records = getAllNotebooks();
+      const records = getAllNotebooks('journal');
       setNotebooks(records);
     } catch (error) {
       console.error('Failed to load notebooks:', error);
@@ -94,6 +103,19 @@ export default function JournalScreen() {
       console.error('Failed to load entries from SQLite:', error);
     }
   };
+
+  const displayedEntries = useMemo(() => {
+    if (!selectedDateKey) return entries;
+    return entries.filter((e) => toLocalDateKey(e.createdAt) === selectedDateKey);
+  }, [entries, selectedDateKey]);
+
+  const activeMonthLabel = useMemo(() => {
+    if (selectedDateKey) {
+      const found = recentDates.find((d) => d.dateKey === selectedDateKey);
+      if (found) return found.monthShort;
+    }
+    return recentDates[recentDates.length - 1]?.monthShort || 'dec';
+  }, [recentDates, selectedDateKey]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -126,7 +148,8 @@ export default function JournalScreen() {
               <Text style={styles.dropdownArrow}>▾</Text>
             </View>
             <Text style={styles.notesCount}>
-              {entries.length} {entries.length === 1 ? 'note' : 'notes'}
+              {displayedEntries.length}{' '}
+              {displayedEntries.length === 1 ? 'note' : 'notes'}
             </Text>
           </View>
         </TouchableOpacity>
@@ -144,23 +167,35 @@ export default function JournalScreen() {
       {/* Horizontal Date Picker Strip */}
       <View style={styles.dateStripContainer}>
         <ScrollView
+          ref={dateStripRef}
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.dateStrip}
+          onContentSizeChange={() =>
+            dateStripRef.current?.scrollToEnd({ animated: false })
+          }
         >
-          <View style={styles.monthBadge}>
-            <Text style={styles.monthText}>nov ▾</Text>
-          </View>
-          {DATES.map((item) => {
-            const isSelected = selectedDay === item.day;
+          <TouchableOpacity
+            style={styles.monthBadge}
+            onPress={() => setSelectedDateKey(null)}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.monthText}>{activeMonthLabel} ▾</Text>
+          </TouchableOpacity>
+          {recentDates.map((item) => {
+            const isSelected = selectedDateKey === item.dateKey;
             return (
               <TouchableOpacity
-                key={item.day}
+                key={item.dateKey}
                 style={[
                   styles.dateItem,
                   isSelected && styles.selectedDateItem,
                 ]}
-                onPress={() => setSelectedDay(item.day)}
+                onPress={() =>
+                  setSelectedDateKey((prev) =>
+                    prev === item.dateKey ? null : item.dateKey
+                  )
+                }
                 activeOpacity={0.7}
               >
                 <Text
@@ -183,14 +218,20 @@ export default function JournalScreen() {
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
       >
-        {entries.length === 0 ? (
+        {displayedEntries.length === 0 ? (
           <EmptyState
             icon="✎"
-            message="No Fragments Yet"
-            description="Your thoughts and memories will be safely stored here. Tap below to capture your first moment."
+            message={
+              selectedDateKey ? 'No Fragments on This Day' : 'No Fragments Yet'
+            }
+            description={
+              selectedDateKey
+                ? 'Tap the selected date again to view all entries.'
+                : 'Your thoughts and memories will be safely stored here. Tap below to capture your first moment.'
+            }
           />
         ) : (
-          entries.map((entry) => {
+          displayedEntries.map((entry) => {
             const photos = parsePhotoUris(entry.photoUri);
             const isContentLong = entry.content && entry.content.length > 130;
             const hasTitle =
@@ -601,12 +642,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: Colors.textMuted,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
   },
   dateSubText: {
     fontSize: 10,
     color: Colors.textSecondary,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     marginTop: 2,
   },
   noteCard: {
@@ -643,7 +684,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '600',
     color: Colors.primaryDark,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
   },
 
   // Single Photo: larger
@@ -717,7 +758,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: Colors.textSecondary,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     marginBottom: 8,
     letterSpacing: 2,
   },
@@ -733,7 +774,7 @@ const styles = StyleSheet.create({
   highlightSnippet: {
     fontSize: 11,
     color: Colors.textSecondary,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
   },
   cardActions: {
     flexDirection: 'row',
@@ -781,7 +822,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '600',
-    fontFamily: 'Courier',
+    fontFamily: 'System',
   },
   searchCircle: {
     width: 48,
@@ -821,7 +862,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: '#8C8078',
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     marginBottom: 14,
     textTransform: 'lowercase',
     letterSpacing: 0.5,
@@ -850,7 +891,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     color: '#5C5248',
-    fontFamily: 'Courier',
+    fontFamily: 'System',
   },
   filterOptionTextSelected: {
     fontWeight: '700',

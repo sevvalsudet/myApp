@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
+import { Feather } from '@expo/vector-icons';
 import { Colors } from '../../constants/colors';
 import { getEntryById, deleteEntry } from '../../database/db';
 import { parsePhotoUris } from '../../utils/fileUtils';
@@ -151,7 +152,7 @@ export default function EntryDetailScreen() {
             onPress={handleEdit}
             activeOpacity={0.7}
           >
-            <Text style={styles.actionEmoji}>✎</Text>
+            <Feather name="edit-2" size={15} color="#3E3834" />
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.circleButton}
@@ -274,19 +275,19 @@ const styles = StyleSheet.create({
   loadingText: {
     fontSize: 14,
     color: Colors.textSecondary,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
   },
   notFoundTitle: {
     fontSize: 18,
     fontWeight: '700',
     color: Colors.text,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     marginBottom: 8,
   },
   notFoundSub: {
     fontSize: 13,
     color: Colors.textSecondary,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     textAlign: 'center',
   },
   header: {
@@ -335,7 +336,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: Colors.primaryDark,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
   },
   scrollContent: {
     paddingHorizontal: 16,
@@ -362,7 +363,7 @@ const styles = StyleSheet.create({
   metaText: {
     fontSize: 12,
     color: Colors.textMuted,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     fontWeight: '600',
   },
   moodPill: {
@@ -377,7 +378,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     color: Colors.primaryDark,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
   },
   entryTitle: {
     fontSize: 24,
@@ -432,7 +433,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: Colors.text,
     lineHeight: 26,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
   },
   highlightsCard: {
     marginTop: 20,
@@ -447,7 +448,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: Colors.text,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 2,
@@ -461,14 +462,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: Colors.primary,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     textTransform: 'uppercase',
   },
   highlightLineText: {
     flex: 1,
     fontSize: 13,
     color: Colors.text,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
   },
   cardFooter: {
     marginTop: 28,
@@ -477,7 +478,7 @@ const styles = StyleSheet.create({
   endStamp: {
     fontSize: 12,
     color: Colors.textMuted,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     fontStyle: 'italic',
   },
 });

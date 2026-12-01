@@ -16,16 +16,17 @@ import {
   updateNotebook,
   deleteNotebook,
 } from '../../database/db';
-import NotebookFormModal from '../../components/NotebookFormModal';
+import NotebookFormModal, { NotebookCoverPattern } from '../../components/NotebookFormModal';
 
 /**
  * 3. Notebooks Screen
- * Cozy wooden bookshelf displaying all SQLite notebooks.
+ * Cozy wooden bookshelf displaying all SQLite notebooks (Journal & Planner).
  * Supports creating, opening, editing, and safely deleting notebooks.
  */
 export default function NotebooksScreen() {
   const router = useRouter();
   const [notebooks, setNotebooks] = useState([]);
+  const [typeFilter, setTypeFilter] = useState('all'); // 'all' | 'journal' | 'planner'
   const [modalVisible, setModalVisible] = useState(false);
   const [editingNotebook, setEditingNotebook] = useState(null);
 
@@ -54,12 +55,12 @@ export default function NotebooksScreen() {
     setModalVisible(true);
   };
 
-  const handleSaveNotebook = ({ name, coverColor }) => {
+  const handleSaveNotebook = ({ name, coverColor, type, coverDesign }) => {
     try {
       if (editingNotebook) {
-        updateNotebook(editingNotebook.id, { name, coverColor });
+        updateNotebook(editingNotebook.id, { name, coverColor, type, coverDesign });
       } else {
-        createNotebook({ name, coverColor });
+        createNotebook({ name, coverColor, type, coverDesign });
       }
       setModalVisible(false);
       setEditingNotebook(null);
@@ -71,19 +72,25 @@ export default function NotebooksScreen() {
   };
 
   const handleConfirmDelete = (notebook) => {
-    if (notebooks.length <= 1) {
+    const nbType = notebook.type || 'journal';
+    const sameTypeOthers = notebooks.filter(
+      (n) => n.id !== notebook.id && (n.type || 'journal') === nbType
+    );
+
+    if (nbType === 'journal' && sameTypeOthers.length === 0) {
       Alert.alert(
         'Cannot Delete',
-        'You need at least one notebook to keep your entries organized.'
+        'You need at least one journal notebook to keep your entries organized.'
       );
       return;
     }
 
-    const fallback = notebooks.find((n) => n.id !== notebook.id);
+    const fallback = sameTypeOthers[0];
     const count = notebook.noteCount || 0;
+    const itemNoun = nbType === 'planner' ? (count === 1 ? 'event' : 'events') : (count === 1 ? 'entry' : 'entries');
     const msg =
-      count > 0
-        ? `This notebook has ${count} ${count === 1 ? 'entry' : 'entries'}. Deleting "${notebook.name}" will NOT delete your entries — they will be moved to "${fallback?.name || 'another notebook'}".`
+      count > 0 && fallback
+        ? `This notebook has ${count} ${itemNoun}. Deleting "${notebook.name}" will move them to "${fallback.name}".`
         : `Are you sure you want to delete "${notebook.name}"?`;
 
     Alert.alert('Delete Notebook', msg, [
@@ -123,8 +130,13 @@ export default function NotebooksScreen() {
     ]);
   };
 
-  // Build shelves of 2: real notebooks + "new" card
-  const shelfItems = [...notebooks, { isNew: true }];
+  const filteredNotebooks = notebooks.filter((nb) => {
+    if (typeFilter === 'all') return true;
+    return (nb.type || 'journal') === typeFilter;
+  });
+
+  // Build shelves of 2: filtered notebooks + "new" card
+  const shelfItems = [...filteredNotebooks, { isNew: true }];
   const shelves = [];
   for (let i = 0; i < shelfItems.length; i += 2) {
     shelves.push(shelfItems.slice(i, i + 2));
@@ -152,6 +164,7 @@ export default function NotebooksScreen() {
     }
 
     const noteCount = item.noteCount || 0;
+    const isPlanner = item.type === 'planner';
 
     return (
       <TouchableOpacity
@@ -163,6 +176,7 @@ export default function NotebooksScreen() {
       >
         {/* Book Cover */}
         <View style={[styles.bookCover, { backgroundColor: item.coverColor }]}>
+          <NotebookCoverPattern design={item.coverDesign} />
           <View style={styles.bookSpine} />
 
           {/* Options button */}
@@ -178,6 +192,11 @@ export default function NotebooksScreen() {
             <Text style={styles.bookCoverTitle} numberOfLines={2}>
               {item.name}
             </Text>
+            <View style={styles.bookTypeBadge}>
+              <Text style={styles.bookTypeBadgeText}>
+                {isPlanner ? 'planner' : 'journal'}
+              </Text>
+            </View>
           </View>
         </View>
 
@@ -187,7 +206,14 @@ export default function NotebooksScreen() {
             {item.name}
           </Text>
           <Text style={styles.bookMeta}>
-            {noteCount} {noteCount === 1 ? 'note' : 'notes'}
+            {noteCount}{' '}
+            {isPlanner
+              ? noteCount === 1
+                ? 'event'
+                : 'events'
+              : noteCount === 1
+              ? 'note'
+              : 'notes'}
           </Text>
         </View>
       </TouchableOpacity>
@@ -205,8 +231,8 @@ export default function NotebooksScreen() {
           <View>
             <Text style={styles.headerTitle}>notebooks</Text>
             <Text style={styles.headerSub}>
-              {notebooks.length}{' '}
-              {notebooks.length === 1 ? 'collection' : 'collections'}
+              {filteredNotebooks.length}{' '}
+              {filteredNotebooks.length === 1 ? 'collection' : 'collections'}
             </Text>
           </View>
           <TouchableOpacity
@@ -216,6 +242,34 @@ export default function NotebooksScreen() {
           >
             <Text style={styles.headerAddText}>+ new</Text>
           </TouchableOpacity>
+        </View>
+
+        {/* Type Filter Strip */}
+        <View style={styles.filterRow}>
+          {[
+            { id: 'all', label: 'all notebooks' },
+            { id: 'journal', label: 'journals' },
+            { id: 'planner', label: 'planners' },
+          ].map((tab) => {
+            const active = typeFilter === tab.id;
+            return (
+              <TouchableOpacity
+                key={tab.id}
+                style={[styles.filterPill, active && styles.filterPillActive]}
+                onPress={() => setTypeFilter(tab.id)}
+                activeOpacity={0.75}
+              >
+                <Text
+                  style={[
+                    styles.filterPillText,
+                    active && styles.filterPillTextActive,
+                  ]}
+                >
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         {/* Dynamic wooden shelves */}
@@ -267,13 +321,13 @@ const styles = StyleSheet.create({
     fontSize: 26,
     fontWeight: '700',
     color: Colors.text,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     letterSpacing: -0.5,
   },
   headerSub: {
     fontSize: 12,
     color: Colors.textSecondary,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     marginTop: 2,
   },
   headerAddBtn: {
@@ -288,7 +342,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: Colors.primaryDark,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
   },
   shelfRowContainer: {
     marginBottom: 36,
@@ -356,7 +410,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: Colors.primaryDark,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
   },
   newBookCover: {
     width: 130,
@@ -377,7 +431,7 @@ const styles = StyleSheet.create({
   newBookLabel: {
     fontSize: 12,
     color: Colors.textMuted,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     marginTop: 4,
   },
   woodenShelf: {
@@ -408,12 +462,51 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: Colors.text,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
   },
   bookMeta: {
     fontSize: 11,
     color: Colors.textSecondary,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     marginTop: 2,
+  },
+  bookTypeBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(255,255,255,0.65)',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  bookTypeBadgeText: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: Colors.primaryDark,
+    fontFamily: 'System',
+  },
+  filterRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 24,
+  },
+  filterPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 16,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  filterPillActive: {
+    backgroundColor: Colors.primaryDark,
+    borderColor: Colors.primaryDark,
+  },
+  filterPillText: {
+    fontSize: 11,
+    color: Colors.textSecondary,
+    fontFamily: 'System',
+  },
+  filterPillTextActive: {
+    color: '#FAF7F0',
+    fontWeight: '700',
   },
 });

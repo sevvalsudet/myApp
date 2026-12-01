@@ -208,13 +208,13 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: Colors.text,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     textAlign: 'center',
   },
   headerSub: {
     fontSize: 11,
     color: Colors.textSecondary,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     marginTop: 2,
   },
   listContent: {
@@ -229,12 +229,12 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 14,
     color: Colors.textMuted,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
   },
   emptySubText: {
     fontSize: 12,
     color: Colors.textMuted,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     marginTop: 6,
   },
   entryCard: {
@@ -264,25 +264,25 @@ const styles = StyleSheet.create({
   entryNotebookName: {
     fontSize: 11,
     color: Colors.textSecondary,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
   },
   entryTime: {
     fontSize: 11,
     color: Colors.textMuted,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
   },
   entryTitle: {
     fontSize: 15,
     fontWeight: '700',
     color: Colors.text,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     marginBottom: 4,
   },
   entryContent: {
     fontSize: 13,
     color: Colors.textSecondary,
     lineHeight: 20,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
   },
   photoRow: {
     marginTop: 10,
@@ -306,7 +306,7 @@ const styles = StyleSheet.create({
   moodText: {
     fontSize: 11,
     color: Colors.primaryDark,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     fontWeight: '600',
   },
 });

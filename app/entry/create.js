@@ -17,16 +17,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { createEntry, getEntryById, updateEntry, getAllNotebooks } from '../../database/db';
 import { saveImageLocally, parsePhotoUris } from '../../utils/fileUtils';
-
-// Clean monochrome moods (no colored emojis)
-const MONO_MOODS = [
-  { id: 'calm', face: '˘◡˘', label: 'calm' },
-  { id: 'happy', face: '◠‿◠', label: 'happy' },
-  { id: 'sleepy', face: '—‿—', label: 'sleepy' },
-  { id: 'thoughtful', face: '•‿•', label: 'thoughtful' },
-  { id: 'peaceful', face: 'ᵕ̈', label: 'peaceful' },
-  { id: 'tired', face: '·_·', label: 'tired' },
-];
+import { DEFAULT_MOODS } from '../../constants/moods';
 
 const MAX_PHOTOS = 5;
 
@@ -37,7 +28,12 @@ const MAX_PHOTOS = 5;
 export default function CreateEntryScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { id, notebookId: paramNotebookId, calendarDate } = useLocalSearchParams();
+  const {
+    id,
+    notebookId: paramNotebookId,
+    calendarDate,
+    mood: paramMood,
+  } = useLocalSearchParams();
   const isEditing = Boolean(id);
 
   // Notebooks from SQLite
@@ -48,7 +44,9 @@ export default function CreateEntryScreen() {
   const [showTitleInput, setShowTitleInput] = useState(false);
   const [content, setContent] = useState('');
   const [selectedNotebook, setSelectedNotebook] = useState(null); // stores string ID
-  const [selectedMood, setSelectedMood] = useState('calm');
+  const [selectedMood, setSelectedMood] = useState('');
+  const [showCustomMoodInput, setShowCustomMoodInput] = useState(false);
+  const [customMoodInput, setCustomMoodInput] = useState('');
   const [photos, setPhotos] = useState([]); // Up to 5 photo URIs
 
   // Daily highlights states: separate Music, Movie, Quote
@@ -89,7 +87,7 @@ export default function CreateEntryScreen() {
 
   // Load notebooks and existing entry (if editing)
   useEffect(() => {
-    const loadedNotebooks = getAllNotebooks();
+    const loadedNotebooks = getAllNotebooks('journal');
     setNotebooks(loadedNotebooks);
 
     // Determine default notebook
@@ -113,7 +111,7 @@ export default function CreateEntryScreen() {
               ? String(existingEntry.notebookId)
               : defaultId
           );
-          setSelectedMood(existingEntry.mood || 'calm');
+          setSelectedMood(existingEntry.mood || '');
 
           if (existingEntry.photoUri) {
             setPhotos(parsePhotoUris(existingEntry.photoUri));
@@ -138,6 +136,9 @@ export default function CreateEntryScreen() {
       }
     } else {
       setSelectedNotebook(defaultId);
+      if (paramMood && typeof paramMood === 'string') {
+        setSelectedMood(paramMood);
+      }
       const now = new Date();
       setFormattedTime(
         now.toLocaleTimeString([], {
@@ -146,7 +147,7 @@ export default function CreateEntryScreen() {
         })
       );
     }
-  }, [id, isEditing, paramNotebookId]);
+  }, [id, isEditing, paramNotebookId, paramMood]);
 
   // Derive active notebook name for display
   const activeNotebookObj = notebooks.find(
@@ -571,15 +572,28 @@ export default function CreateEntryScreen() {
               {photos.length > 0 && <View style={styles.dotIndicator} />}
             </TouchableOpacity>
 
-            {/* 2. Mood Picker (Monochrome) */}
+            {/* 2. Mood Picker */}
             <TouchableOpacity
-              style={styles.toolIconBtn}
-              onPress={() => setMoodModalVisible(true)}
+              style={[
+                styles.toolIconBtn,
+                Boolean(selectedMood) && styles.toolIconBtnFilled,
+              ]}
+              onPress={() => {
+                setShowCustomMoodInput(false);
+                setMoodModalVisible(true);
+              }}
               activeOpacity={0.6}
             >
-              <Text style={styles.toolFaceSymbol}>
-                {MONO_MOODS.find((m) => m.id === selectedMood)?.face || '˘◡˘'}
+              <Text
+                style={[
+                  styles.toolFaceSymbol,
+                  Boolean(selectedMood) && styles.toolSymbolActive,
+                ]}
+              >
+                {DEFAULT_MOODS.find((m) => m.id === selectedMood)?.face ||
+                  (selectedMood ? '✦' : '˘◡˘')}
               </Text>
+              {Boolean(selectedMood) && <View style={styles.dotIndicator} />}
             </TouchableOpacity>
 
             {/* 3. Music (♫) */}
@@ -716,7 +730,7 @@ export default function CreateEntryScreen() {
         </TouchableOpacity>
       </Modal>
 
-      {/* Monochrome Mood Picker Modal */}
+      {/* Mood Picker Modal (same options as Home screen) */}
       <Modal
         visible={moodModalVisible}
         transparent
@@ -728,20 +742,25 @@ export default function CreateEntryScreen() {
           activeOpacity={1}
           onPress={() => setMoodModalVisible(false)}
         >
-          <View style={styles.modalSheet}>
+          <TouchableOpacity
+            style={styles.modalSheet}
+            activeOpacity={1}
+            onPress={() => {}}
+          >
             <Text style={styles.modalTitle}>Feeling</Text>
             <View style={styles.monoMoodGrid}>
-              {MONO_MOODS.map((m) => {
+              {DEFAULT_MOODS.map((m) => {
                 const isSelected = selectedMood === m.id;
                 return (
                   <TouchableOpacity
                     key={m.id}
                     style={[
                       styles.monoMoodPill,
+                      { backgroundColor: m.color },
                       isSelected && styles.monoMoodPillSelected,
                     ]}
                     onPress={() => {
-                      setSelectedMood(m.id);
+                      setSelectedMood((prev) => (prev === m.id ? '' : m.id));
                       setMoodModalVisible(false);
                     }}
                   >
@@ -758,14 +777,90 @@ export default function CreateEntryScreen() {
                         styles.monoMoodLabel,
                         isSelected && styles.monoMoodTextSelected,
                       ]}
+                      numberOfLines={1}
                     >
                       {m.label}
                     </Text>
                   </TouchableOpacity>
                 );
               })}
+
+              {/* 8: Custom Mood Bubble */}
+              {(() => {
+                const isCustomSelected =
+                  Boolean(selectedMood) &&
+                  !DEFAULT_MOODS.some((m) => m.id === selectedMood);
+                return (
+                  <TouchableOpacity
+                    style={[
+                      styles.monoMoodPill,
+                      styles.customMoodPill,
+                      isCustomSelected && styles.monoMoodPillSelected,
+                    ]}
+                    onPress={() => {
+                      if (isCustomSelected) {
+                        setSelectedMood('');
+                        setMoodModalVisible(false);
+                      } else {
+                        setCustomMoodInput('');
+                        setShowCustomMoodInput(true);
+                      }
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.monoMoodFace,
+                        isCustomSelected && styles.monoMoodTextSelected,
+                      ]}
+                    >
+                      {isCustomSelected ? '✦' : '✎'}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.monoMoodLabel,
+                        isCustomSelected && styles.monoMoodTextSelected,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {isCustomSelected ? selectedMood : '+ custom'}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })()}
             </View>
-          </View>
+
+            {showCustomMoodInput && (
+              <View style={styles.customMoodInputRow}>
+                <TextInput
+                  style={styles.customMoodInput}
+                  placeholder="type custom mood..."
+                  placeholderTextColor="#A8A398"
+                  value={customMoodInput}
+                  onChangeText={setCustomMoodInput}
+                  maxLength={24}
+                  autoFocus
+                  returnKeyType="done"
+                  onSubmitEditing={() => {
+                    const trimmed = customMoodInput.trim().toLowerCase();
+                    if (trimmed) setSelectedMood(trimmed);
+                    setShowCustomMoodInput(false);
+                    setMoodModalVisible(false);
+                  }}
+                />
+                <TouchableOpacity
+                  style={styles.customMoodSetBtn}
+                  onPress={() => {
+                    const trimmed = customMoodInput.trim().toLowerCase();
+                    if (trimmed) setSelectedMood(trimmed);
+                    setShowCustomMoodInput(false);
+                    setMoodModalVisible(false);
+                  }}
+                >
+                  <Text style={styles.customMoodSetText}>Set</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </TouchableOpacity>
         </TouchableOpacity>
       </Modal>
     </SafeAreaView>
@@ -830,7 +925,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: '#2E2925',
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     letterSpacing: -0.2,
   },
   notebookDropdownChevron: {
@@ -847,7 +942,7 @@ const styles = StyleSheet.create({
   timeLocationText: {
     fontSize: 11,
     color: '#8A8177',
-    fontFamily: 'Courier',
+    fontFamily: 'System',
   },
 
   // Main Card
@@ -885,7 +980,7 @@ const styles = StyleSheet.create({
   addTitleText: {
     fontSize: 12,
     color: '#7A7266',
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     fontWeight: '600',
   },
   titleInputRow: {
@@ -993,7 +1088,7 @@ const styles = StyleSheet.create({
   },
   addMorePhotoText: {
     fontSize: 11,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     color: '#8A8177',
   },
 
@@ -1040,13 +1135,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#7A6B62',
-    fontFamily: 'Courier',
+    fontFamily: 'System',
   },
   highlightActiveInput: {
     flex: 1,
     fontSize: 13,
     color: '#2E2925',
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     paddingVertical: 4,
   },
   highlightCloseBtn: {
@@ -1155,7 +1250,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: '#2E2925',
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     marginBottom: 8,
     textAlign: 'center',
   },
@@ -1176,7 +1271,7 @@ const styles = StyleSheet.create({
   },
   notebookOptionText: {
     fontSize: 14,
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     color: '#3E3834',
   },
   notebookOptionTextSelected: {
@@ -1189,39 +1284,79 @@ const styles = StyleSheet.create({
     color: '#7A6B62',
   },
 
-  // Monochrome Mood Grid
+  // Mood Grid (4x2 matching Home screen)
   monoMoodGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
     justifyContent: 'space-between',
+    rowGap: 10,
   },
   monoMoodPill: {
-    width: '30%',
-    paddingVertical: 12,
+    width: '23%',
+    height: 64,
     borderRadius: 14,
     backgroundColor: '#F8F5EE',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#ECE6DC',
+    justifyContent: 'center',
+    padding: 4,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+  },
+  customMoodPill: {
+    backgroundColor: '#FAF6EE',
+    borderColor: '#E9E2D5',
   },
   monoMoodPillSelected: {
-    borderColor: '#7A6B62',
-    backgroundColor: '#EFEAE1',
+    borderColor: '#453831',
+    borderWidth: 2,
+    transform: [{ scale: 1.04 }],
   },
   monoMoodFace: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
-    color: '#3E3834',
+    color: '#453831',
     marginBottom: 4,
   },
   monoMoodLabel: {
-    fontSize: 11,
-    fontFamily: 'Courier',
-    color: '#6E6760',
+    fontSize: 10,
+    fontFamily: 'System',
+    color: '#7C7269',
+    textAlign: 'center',
   },
   monoMoodTextSelected: {
-    color: '#2E2925',
+    color: '#453831',
     fontWeight: '700',
+  },
+  customMoodInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 14,
+  },
+  customMoodInput: {
+    flex: 1,
+    height: 40,
+    backgroundColor: '#F8F5EE',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    fontSize: 13,
+    fontFamily: 'System',
+    color: '#2E2925',
+    borderWidth: 1,
+    borderColor: '#ECE6DC',
+  },
+  customMoodSetBtn: {
+    paddingHorizontal: 16,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: '#7b6960',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  customMoodSetText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    fontFamily: 'System',
   },
 });

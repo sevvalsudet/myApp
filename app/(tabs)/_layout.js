@@ -4,7 +4,7 @@ import { Colors } from '../../constants/colors';
 
 /**
  * Bottom Tab Navigator
- * 4 Tabs: Home, Journal, Notebooks, Calendar
+ * 4 Tabs: Home, Journal, Planner, Notebooks
  * Uses flat, minimalist, monochrome symbols instead of emojis.
  */
 export default function TabLayout() {
@@ -46,7 +46,21 @@ export default function TabLayout() {
         }}
       />
 
-      {/* 3. Notebooks Tab */}
+      {/* 3. Planner Tab */}
+      <Tabs.Screen
+        name="planner"
+        options={{
+          title: 'Planner',
+          tabBarLabel: 'Planner',
+          tabBarIcon: ({ focused }) => (
+            <Text style={[styles.tabIcon, focused && styles.activeTabIcon]}>
+              ▦
+            </Text>
+          ),
+        }}
+      />
+
+      {/* 4. Notebooks Tab */}
       <Tabs.Screen
         name="notebooks"
         options={{
@@ -60,17 +74,11 @@ export default function TabLayout() {
         }}
       />
 
-      {/* 4. Calendar Tab */}
+      {/* Hidden legacy calendar route (moved into Planner) */}
       <Tabs.Screen
         name="calendar"
         options={{
-          title: 'Calendar',
-          tabBarLabel: 'Calendar',
-          tabBarIcon: ({ focused }) => (
-            <Text style={[styles.tabIcon, focused && styles.activeTabIcon]}>
-              ▦
-            </Text>
-          ),
+          href: null,
         }}
       />
     </Tabs>
@@ -94,7 +102,7 @@ const styles = StyleSheet.create({
   tabBarLabel: {
     fontSize: 11,
     fontWeight: '600',
-    fontFamily: 'Courier',
+    fontFamily: 'System',
     marginTop: 2,
   },
   tabIcon: {
