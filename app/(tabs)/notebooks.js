@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,8 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Feather } from '@expo/vector-icons';
 import { Colors } from '../../constants/colors';
 import {
   getAllNotebooks,
@@ -16,19 +17,46 @@ import {
   updateNotebook,
   deleteNotebook,
 } from '../../database/db';
-import NotebookFormModal, { NotebookCoverPattern } from '../../components/NotebookFormModal';
+import NotebookFormModal from '../../components/NotebookFormModal';
+import RealisticNotebookCover from '../../components/RealisticNotebookCover';
+
+const BOOK_WIDTH = 132;
+const BOOK_HEIGHT = 176;
 
 /**
- * 3. Notebooks Screen
- * Cozy wooden bookshelf displaying all SQLite notebooks (Journal & Planner).
- * Supports creating, opening, editing, and safely deleting notebooks.
+ * 4. Notebooks Screen
+ * Wooden bookshelf layout inspired by the reference design:
+ * realistic Journal (kraft/bound) & Planner (spiral/elastic/tabbed) covers resting on shelves,
+ * with clean labels and "X notes ···" directly beneath each shelf.
  */
 export default function NotebooksScreen() {
   const router = useRouter();
+  const { filter: paramFilter } = useLocalSearchParams();
   const [notebooks, setNotebooks] = useState([]);
   const [typeFilter, setTypeFilter] = useState('all'); // 'all' | 'journal' | 'planner'
   const [modalVisible, setModalVisible] = useState(false);
   const [editingNotebook, setEditingNotebook] = useState(null);
+
+  useEffect(() => {
+    if (paramFilter === 'journal' || paramFilter === 'planner' || paramFilter === 'all') {
+      setTypeFilter(paramFilter);
+    }
+  }, [paramFilter]);
+
+  // Open selected notebook directly inside Journal or Planner tab (no extra screen)
+  const handleOpenNotebook = (notebook) => {
+    if (notebook.type === 'planner') {
+      router.push({
+        pathname: '/(tabs)/planner',
+        params: { notebookId: String(notebook.id) },
+      });
+    } else {
+      router.push({
+        pathname: '/(tabs)/journal',
+        params: { notebookId: String(notebook.id) },
+      });
+    }
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -58,7 +86,12 @@ export default function NotebooksScreen() {
   const handleSaveNotebook = ({ name, coverColor, type, coverDesign }) => {
     try {
       if (editingNotebook) {
-        updateNotebook(editingNotebook.id, { name, coverColor, type, coverDesign });
+        updateNotebook(editingNotebook.id, {
+          name,
+          coverColor,
+          type,
+          coverDesign,
+        });
       } else {
         createNotebook({ name, coverColor, type, coverDesign });
       }
@@ -87,7 +120,14 @@ export default function NotebooksScreen() {
 
     const fallback = sameTypeOthers[0];
     const count = notebook.noteCount || 0;
-    const itemNoun = nbType === 'planner' ? (count === 1 ? 'event' : 'events') : (count === 1 ? 'entry' : 'entries');
+    const itemNoun =
+      nbType === 'planner'
+        ? count === 1
+          ? 'event'
+          : 'events'
+        : count === 1
+        ? 'entry'
+        : 'entries';
     const msg =
       count > 0 && fallback
         ? `This notebook has ${count} ${itemNoun}. Deleting "${notebook.name}" will move them to "${fallback.name}".`
@@ -115,10 +155,10 @@ export default function NotebooksScreen() {
     Alert.alert(notebook.name, 'Choose an action', [
       {
         text: 'Open Notebook',
-        onPress: () => router.push(`/notebook/${notebook.id}`),
+        onPress: () => handleOpenNotebook(notebook),
       },
       {
-        text: 'Edit Name & Color',
+        text: 'Edit Notebook',
         onPress: () => handleOpenEdit(notebook),
       },
       {
@@ -135,88 +175,101 @@ export default function NotebooksScreen() {
     return (nb.type || 'journal') === typeFilter;
   });
 
-  // Build shelves of 2: filtered notebooks + "new" card
+  // Group into shelves of 2 items (with the translucent "new notebook" slot at the end)
   const shelfItems = [...filteredNotebooks, { isNew: true }];
   const shelves = [];
   for (let i = 0; i < shelfItems.length; i += 2) {
     shelves.push(shelfItems.slice(i, i + 2));
   }
 
-  const renderNotebook = (item) => {
+  const renderBookTop = (item) => {
     if (item.isNew) {
       return (
         <TouchableOpacity
-          key="new-notebook"
-          style={styles.notebookWrapper}
+          key="new-book-cover"
+          style={styles.bookSlot}
           activeOpacity={0.7}
           onPress={handleOpenCreate}
         >
-          <View style={styles.newBookCover}>
-            <Text style={styles.plusSign}>+</Text>
-            <Text style={styles.newBookLabel}>new</Text>
+          <View style={styles.newBookGhost}>
+            <Feather name="plus" size={26} color="#8C8078" />
           </View>
-          <View style={styles.bookLabelContainer}>
-            <Text style={styles.bookTitle}>new notebook</Text>
-            <Text style={styles.bookMeta}>tap to create</Text>
-          </View>
+        </TouchableOpacity>
+      );
+    }
+
+    return (
+      <TouchableOpacity
+        key={`cover-${item.id}`}
+        style={styles.bookSlot}
+        activeOpacity={0.85}
+        onPress={() => handleOpenNotebook(item)}
+        onLongPress={() => handleNotebookOptions(item)}
+      >
+        <RealisticNotebookCover
+          type={item.type || 'journal'}
+          coverColor={item.coverColor}
+          coverDesign={item.coverDesign}
+          width={BOOK_WIDTH}
+          height={BOOK_HEIGHT}
+        />
+      </TouchableOpacity>
+    );
+  };
+
+  const renderBookLabel = (item) => {
+    if (item.isNew) {
+      return (
+        <TouchableOpacity
+          key="new-book-label"
+          style={styles.labelSlot}
+          activeOpacity={0.7}
+          onPress={handleOpenCreate}
+        >
+          <Text style={styles.bookTitle}>new notebook</Text>
         </TouchableOpacity>
       );
     }
 
     const noteCount = item.noteCount || 0;
     const isPlanner = item.type === 'planner';
-
-    return (
-      <TouchableOpacity
-        key={item.id}
-        style={styles.notebookWrapper}
-        activeOpacity={0.8}
-        onPress={() => router.push(`/notebook/${item.id}`)}
-        onLongPress={() => handleNotebookOptions(item)}
-      >
-        {/* Book Cover */}
-        <View style={[styles.bookCover, { backgroundColor: item.coverColor }]}>
-          <NotebookCoverPattern design={item.coverDesign} />
-          <View style={styles.bookSpine} />
-
-          {/* Options button */}
-          <TouchableOpacity
-            style={styles.bookMoreBtn}
-            onPress={() => handleNotebookOptions(item)}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Text style={styles.bookMoreText}>···</Text>
-          </TouchableOpacity>
-
-          <View style={styles.bookCoverContent}>
-            <Text style={styles.bookCoverTitle} numberOfLines={2}>
-              {item.name}
-            </Text>
-            <View style={styles.bookTypeBadge}>
-              <Text style={styles.bookTypeBadgeText}>
-                {isPlanner ? 'planner' : 'journal'}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Label under the shelf */}
-        <View style={styles.bookLabelContainer}>
-          <Text style={styles.bookTitle} numberOfLines={1}>
-            {item.name}
-          </Text>
-          <Text style={styles.bookMeta}>
-            {noteCount}{' '}
-            {isPlanner
+    const countLabel =
+      noteCount === 0
+        ? isPlanner
+          ? 'no events'
+          : 'no notes'
+        : `${noteCount} ${
+            isPlanner
               ? noteCount === 1
                 ? 'event'
                 : 'events'
               : noteCount === 1
               ? 'note'
-              : 'notes'}
+              : 'notes'
+          }`;
+
+    return (
+      <View key={`label-${item.id}`} style={styles.labelSlot}>
+        <TouchableOpacity
+          onPress={() => handleOpenNotebook(item)}
+          activeOpacity={0.7}
+        >
+          <Text style={styles.bookTitle} numberOfLines={2}>
+            {item.name}
           </Text>
+        </TouchableOpacity>
+
+        <View style={styles.metaRow}>
+          <Text style={styles.bookMeta}>{countLabel}</Text>
+          <TouchableOpacity
+            style={styles.moreDotsBtn}
+            onPress={() => handleNotebookOptions(item)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Feather name="more-horizontal" size={14} color={Colors.textSecondary} />
+          </TouchableOpacity>
         </View>
-      </TouchableOpacity>
+      </View>
     );
   };
 
@@ -226,22 +279,9 @@ export default function NotebooksScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
+        {/* Minimal Header (no top-right + new button) */}
         <View style={styles.header}>
-          <View>
-            <Text style={styles.headerTitle}>notebooks</Text>
-            <Text style={styles.headerSub}>
-              {filteredNotebooks.length}{' '}
-              {filteredNotebooks.length === 1 ? 'collection' : 'collections'}
-            </Text>
-          </View>
-          <TouchableOpacity
-            style={styles.headerAddBtn}
-            onPress={handleOpenCreate}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.headerAddText}>+ new</Text>
-          </TouchableOpacity>
+          <Text style={styles.headerTitle}>notebooks</Text>
         </View>
 
         {/* Type Filter Strip */}
@@ -272,17 +312,26 @@ export default function NotebooksScreen() {
           })}
         </View>
 
-        {/* Dynamic wooden shelves */}
+        {/* Wooden Bookshelves */}
         {shelves.map((shelf, index) => (
-          <View key={`shelf-${index}`} style={styles.shelfRowContainer}>
+          <View key={`shelf-${index}`} style={styles.shelfSection}>
+            {/* Books resting directly on top of the shelf */}
             <View style={styles.booksRow}>
-              {shelf.map(renderNotebook)}
-              {shelf.length === 1 && <View style={styles.notebookSpacer} />}
+              {shelf.map(renderBookTop)}
+              {shelf.length === 1 && <View style={styles.bookSlot} />}
             </View>
+
+            {/* 3-Layer Realistic Wooden Shelf */}
             <View style={styles.woodenShelf}>
-              <View style={styles.shelfTopEdge} />
-              <View style={styles.shelfFrontEdge} />
-              <View style={styles.shelfShadow} />
+              <View style={styles.shelfTopPlane} />
+              <View style={styles.shelfFrontFace} />
+              <View style={styles.shelfBottomShadow} />
+            </View>
+
+            {/* Labels underneath the shelf */}
+            <View style={styles.labelsRow}>
+              {shelf.map(renderBookLabel)}
+              {shelf.length === 1 && <View style={styles.labelSlot} />}
             </View>
           </View>
         ))}
@@ -307,194 +356,34 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 40,
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 48,
   },
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 28,
+    marginBottom: 16,
+    paddingHorizontal: 4,
   },
   headerTitle: {
     fontSize: 26,
     fontWeight: '700',
     color: Colors.text,
     fontFamily: 'System',
-    letterSpacing: -0.5,
-  },
-  headerSub: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    fontFamily: 'System',
-    marginTop: 2,
-  },
-  headerAddBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 18,
-    backgroundColor: Colors.accentPill,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  headerAddText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.primaryDark,
-    fontFamily: 'System',
-  },
-  shelfRowContainer: {
-    marginBottom: 36,
-  },
-  booksRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'flex-end',
-    paddingHorizontal: 10,
-  },
-  notebookWrapper: {
-    width: 140,
-    alignItems: 'center',
-  },
-  notebookSpacer: {
-    width: 140,
-  },
-  bookCover: {
-    width: 130,
-    height: 180,
-    borderRadius: 10,
-    borderTopRightRadius: 14,
-    borderBottomRightRadius: 14,
-    shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowOffset: { width: 3, height: 4 },
-    shadowRadius: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.06)',
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  bookSpine: {
-    position: 'absolute',
-    left: 8,
-    top: 0,
-    bottom: 0,
-    width: 2,
-    backgroundColor: 'rgba(0,0,0,0.08)',
-  },
-  bookMoreBtn: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    zIndex: 10,
-    backgroundColor: 'rgba(255,255,255,0.55)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 8,
-  },
-  bookMoreText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.primaryDark,
-    letterSpacing: 0.5,
-  },
-  bookCoverContent: {
-    flex: 1,
-    padding: 14,
-    paddingLeft: 18,
-    paddingTop: 28,
-    justifyContent: 'space-between',
-  },
-  bookCoverTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.primaryDark,
-    fontFamily: 'System',
-  },
-  newBookCover: {
-    width: 130,
-    height: 180,
-    borderRadius: 10,
-    backgroundColor: 'rgba(235, 226, 212, 0.45)',
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: Colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  plusSign: {
-    fontSize: 32,
-    color: Colors.textMuted,
-    fontWeight: '300',
-  },
-  newBookLabel: {
-    fontSize: 12,
-    color: Colors.textMuted,
-    fontFamily: 'System',
-    marginTop: 4,
-  },
-  woodenShelf: {
-    width: '100%',
-    marginTop: -2,
-  },
-  shelfTopEdge: {
-    height: 6,
-    backgroundColor: '#D1B28C',
-    borderTopLeftRadius: 3,
-    borderTopRightRadius: 3,
-  },
-  shelfFrontEdge: {
-    height: 10,
-    backgroundColor: Colors.shelfWood,
-    borderBottomLeftRadius: 2,
-    borderBottomRightRadius: 2,
-  },
-  shelfShadow: {
-    height: 8,
-    backgroundColor: 'rgba(80, 50, 20, 0.15)',
-  },
-  bookLabelContainer: {
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  bookTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.text,
-    fontFamily: 'System',
-  },
-  bookMeta: {
-    fontSize: 11,
-    color: Colors.textSecondary,
-    fontFamily: 'System',
-    marginTop: 2,
-  },
-  bookTypeBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255,255,255,0.65)',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  bookTypeBadgeText: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: Colors.primaryDark,
-    fontFamily: 'System',
+    letterSpacing: -0.4,
   },
   filterRow: {
     flexDirection: 'row',
     gap: 8,
-    marginBottom: 24,
+    marginBottom: 28,
+    paddingHorizontal: 4,
   },
   filterPill: {
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 16,
-    backgroundColor: Colors.surface,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#E5E5EA',
   },
   filterPillActive: {
     backgroundColor: Colors.primaryDark,
@@ -504,9 +393,92 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: Colors.textSecondary,
     fontFamily: 'System',
+    fontWeight: '500',
   },
   filterPillTextActive: {
-    color: '#FAF7F0',
+    color: '#FFFFFF',
     fontWeight: '700',
+  },
+  shelfSection: {
+    marginBottom: 34,
+  },
+  booksRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'flex-end',
+    paddingHorizontal: 10,
+    zIndex: 2,
+    marginBottom: -2,
+  },
+  bookSlot: {
+    width: BOOK_WIDTH,
+    alignItems: 'center',
+  },
+  newBookGhost: {
+    width: BOOK_WIDTH,
+    height: BOOK_HEIGHT,
+    borderTopLeftRadius: 3,
+    borderBottomLeftRadius: 3,
+    borderTopRightRadius: 8,
+    borderBottomRightRadius: 8,
+    backgroundColor: 'rgba(155, 145, 134, 0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  woodenShelf: {
+    width: '100%',
+    borderRadius: 3,
+    overflow: 'hidden',
+    shadowColor: '#3A2614',
+    shadowOpacity: 0.24,
+    shadowOffset: { width: 0, height: 5 },
+    shadowRadius: 7,
+    elevation: 5,
+  },
+  shelfTopPlane: {
+    height: 6,
+    backgroundColor: '#CCA982',
+  },
+  shelfFrontFace: {
+    height: 8,
+    backgroundColor: '#A67C52',
+  },
+  shelfBottomShadow: {
+    height: 3,
+    backgroundColor: '#765434',
+  },
+  labelsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    paddingHorizontal: 10,
+    marginTop: 12,
+  },
+  labelSlot: {
+    width: BOOK_WIDTH + 16,
+    alignItems: 'center',
+  },
+  bookTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.text,
+    fontFamily: 'System',
+    textAlign: 'center',
+    lineHeight: 19,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 3,
+  },
+  bookMeta: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    fontFamily: 'System',
+  },
+  moreDotsBtn: {
+    paddingHorizontal: 2,
+    paddingVertical: 1,
   },
 });

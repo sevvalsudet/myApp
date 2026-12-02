@@ -1,10 +1,10 @@
 // Aesthetic, warm, and cozy color palette inspired by Footnotes and EMMO
 export const Colors = {
   // Backgrounds & Paper Surfaces
-  background: '#F7F4EB',       // Warm paper/cream base
-  surface: '#FFFFFF',          // Crisp white card
-  surfaceWarm: '#FAF6EE',      // Warm off-white card
-  surfaceCard: '#FCFAF6',      // Diary card background
+  background: '#f5f5f7',       
+  surface: '#f5f5f7',          // Crisp white card
+  surfaceWarm: '#f5f5f7',      // 
+  surfaceCard: '#f5f5f7',      // Diary card background
   
   // Primary Earth Tones
   primary: '#7b6960',          // Cozy taupe / chocolate brown
@@ -13,8 +13,8 @@ export const Colors = {
   accentPill: '#EFE9DE',       // Soft beige badge / button background
   
   // Wooden Bookshelf (for Notebooks)
-  shelfWood: '#C8A27A',
-  shelfShadow: '#8A6A4E',
+  shelfWood: '#ba946b',
+  shelfShadow: '#876544',
   
   // Typography
   text: '#2C2724',             // Soft charcoal black (gentle on the eyes)
@@ -22,8 +22,8 @@ export const Colors = {
   textMuted: '#A69D93',        // Soft placeholder text
   
   // Borders & Outlines
-  border: '#E9E2D5',           // Delicate oat border
-  borderSubtle: '#F1ECE2',     // Very soft separator
+  border: '#f5f5f7',           // Delicate oat border
+  borderSubtle: '#e9e9e9',     // Very soft separator
   
   // Cozy Pastel Accents (for moods, highlights, calendar bubbles)
   moodYellow: '#FDE5B5',
@@ -34,5 +34,5 @@ export const Colors = {
   moodGray: '#D9D5D0',
   
   // Action states
-  danger: '#C6534E',
+  danger: '#ff4245',
 };

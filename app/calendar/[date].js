@@ -149,12 +149,6 @@ export default function CalendarDateScreen() {
                     ))}
                   </ScrollView>
                 )}
-
-                {entry.mood ? (
-                  <View style={styles.moodPill}>
-                    <Text style={styles.moodText}>{entry.mood}</Text>
-                  </View>
-                ) : null}
               </TouchableOpacity>
             );
           })

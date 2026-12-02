@@ -8,50 +8,25 @@ import {
   Modal,
   ScrollView,
 } from 'react-native';
-
-const NOTEBOOK_COVER_COLORS = [
-  '#E6DCBF', '#DCE6DC', '#CFDBEC', '#E8D2C2',
-  '#F0E6F6', '#D4EAE4', '#F5E6CC', '#DDE4F0',
-  '#F4D9D9', '#D9F0F0', '#E8E8D8', '#EDD9C0',
-];
-
-const COVER_DESIGNS = [
-  { id: 'minimal', label: 'minimal' },
-  { id: 'lined', label: 'lined' },
-  { id: 'grid', label: 'grid' },
-  { id: 'frame', label: 'frame' },
-];
+import { Feather } from '@expo/vector-icons';
+import RealisticNotebookCover, {
+  JOURNAL_COLORS,
+  PLANNER_COLORS,
+  JOURNAL_DESIGNS,
+  PLANNER_DESIGNS,
+} from './RealisticNotebookCover';
 
 /**
- * Renders subtle cover design pattern inside a notebook cover preview/card.
+ * Backward-compatible subtle pattern helper for detail banner.
  */
 export function NotebookCoverPattern({ design = 'minimal' }) {
-  if (design === 'lined') {
-    return (
-      <View style={patternStyles.overlay} pointerEvents="none">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <View key={i} style={patternStyles.line} />
-        ))}
-      </View>
-    );
-  }
-  if (design === 'grid') {
+  if (design === 'grid' || design === 'lined' || design === 'sketch') {
     return (
       <View style={patternStyles.overlay} pointerEvents="none">
         {[0, 1, 2, 3].map((i) => (
-          <View key={`h-${i}`} style={patternStyles.line} />
+          <View key={i} style={patternStyles.line} />
         ))}
-        <View style={patternStyles.gridCols}>
-          {[0, 1, 2].map((i) => (
-            <View key={`v-${i}`} style={patternStyles.vLine} />
-          ))}
-        </View>
       </View>
-    );
-  }
-  if (design === 'frame') {
-    return (
-      <View style={patternStyles.frameBox} pointerEvents="none" />
     );
   }
   return null;
@@ -63,39 +38,18 @@ const patternStyles = StyleSheet.create({
     justifyContent: 'space-evenly',
     paddingVertical: 14,
     paddingHorizontal: 14,
-    opacity: 0.45,
+    opacity: 0.35,
   },
   line: {
     height: 1,
     backgroundColor: 'rgba(62, 56, 52, 0.14)',
-  },
-  gridCols: {
-    ...StyleSheet.absoluteFillObject,
-    flexDirection: 'row',
-    justifyContent: 'space-evenly',
-    paddingHorizontal: 18,
-  },
-  vLine: {
-    width: 1,
-    height: '100%',
-    backgroundColor: 'rgba(62, 56, 52, 0.12)',
-  },
-  frameBox: {
-    position: 'absolute',
-    top: 10,
-    bottom: 10,
-    left: 16,
-    right: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(62, 56, 52, 0.2)',
-    borderRadius: 6,
   },
 });
 
 /**
  * Reusable modal for creating or editing a notebook.
  * Step 1 (on create): Choose Notebook Type (Journal Notebook vs Planner Notebook).
- * Step 2: Enter name, choose cover design, and select background color.
+ * Step 2: Customize name, type-specific cover design, and type-specific color palette.
  */
 export default function NotebookFormModal({
   visible,
@@ -104,32 +58,46 @@ export default function NotebookFormModal({
   onSave,
 }) {
   const isEditing = Boolean(initialNotebook);
-  const [step, setStep] = useState(1); // 1 = type selection, 2 = customize
+  const [step, setStep] = useState(1);
   const [type, setType] = useState('journal');
   const [name, setName] = useState('');
-  const [coverColor, setCoverColor] = useState(NOTEBOOK_COVER_COLORS[0]);
-  const [coverDesign, setCoverDesign] = useState('minimal');
+  const [coverColor, setCoverColor] = useState(JOURNAL_COLORS[0]);
+  const [coverDesign, setCoverDesign] = useState(JOURNAL_DESIGNS[0].id);
 
   useEffect(() => {
     if (visible) {
       if (initialNotebook) {
+        const nbType = initialNotebook.type === 'planner' ? 'planner' : 'journal';
+        const palette = nbType === 'planner' ? PLANNER_COLORS : JOURNAL_COLORS;
+        const designs = nbType === 'planner' ? PLANNER_DESIGNS : JOURNAL_DESIGNS;
         setStep(2);
-        setType(initialNotebook.type || 'journal');
+        setType(nbType);
         setName(initialNotebook.name || '');
-        setCoverColor(initialNotebook.coverColor || NOTEBOOK_COVER_COLORS[0]);
-        setCoverDesign(initialNotebook.coverDesign || 'minimal');
+        setCoverColor(initialNotebook.coverColor || palette[0]);
+        setCoverDesign(
+          designs.some((d) => d.id === initialNotebook.coverDesign)
+            ? initialNotebook.coverDesign
+            : designs[0].id
+        );
       } else {
         setStep(1);
         setType('journal');
         setName('');
-        setCoverColor(NOTEBOOK_COVER_COLORS[0]);
-        setCoverDesign('minimal');
+        setCoverColor(JOURNAL_COLORS[0]);
+        setCoverDesign(JOURNAL_DESIGNS[0].id);
       }
     }
   }, [visible, initialNotebook]);
 
   const handleSelectType = (chosenType) => {
     setType(chosenType);
+    if (chosenType === 'planner') {
+      setCoverColor(PLANNER_COLORS[0]);
+      setCoverDesign(PLANNER_DESIGNS[0].id);
+    } else {
+      setCoverColor(JOURNAL_COLORS[0]);
+      setCoverDesign(JOURNAL_DESIGNS[0].id);
+    }
     setStep(2);
   };
 
@@ -142,6 +110,9 @@ export default function NotebookFormModal({
       coverDesign,
     });
   };
+
+  const activeDesigns = type === 'planner' ? PLANNER_DESIGNS : JOURNAL_DESIGNS;
+  const activeColors = type === 'planner' ? PLANNER_COLORS : JOURNAL_COLORS;
 
   return (
     <Modal
@@ -173,7 +144,7 @@ export default function NotebookFormModal({
                 activeOpacity={0.8}
               >
                 <View style={styles.typeBadgeJournal}>
-                  <Text style={styles.typeIcon}>≡</Text>
+                  <Feather name="book-open" size={18} color="#3E3834" />
                 </View>
                 <View style={styles.typeTextWrap}>
                   <Text style={styles.typeTitle}>Journal Notebook</Text>
@@ -181,7 +152,7 @@ export default function NotebookFormModal({
                     For journal entries, memories, photos and personal thoughts.
                   </Text>
                 </View>
-                <Text style={styles.typeChevron}>›</Text>
+                <Feather name="chevron-right" size={18} color="#8C8078" />
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -190,7 +161,7 @@ export default function NotebookFormModal({
                 activeOpacity={0.8}
               >
                 <View style={styles.typeBadgePlanner}>
-                  <Text style={styles.typeIcon}>▦</Text>
+                  <Feather name="calendar" size={18} color="#FFFFFF" />
                 </View>
                 <View style={styles.typeTextWrap}>
                   <Text style={styles.typeTitle}>Planner Notebook</Text>
@@ -198,7 +169,7 @@ export default function NotebookFormModal({
                     For events, schedules, reminders and tasks.
                   </Text>
                 </View>
-                <Text style={styles.typeChevron}>›</Text>
+                <Feather name="chevron-right" size={18} color="#8C8078" />
               </TouchableOpacity>
 
               <TouchableOpacity style={styles.cancelFullBtn} onPress={onClose}>
@@ -209,45 +180,54 @@ export default function NotebookFormModal({
             <ScrollView showsVerticalScrollIndicator={false}>
               <View style={styles.step2Header}>
                 {!isEditing ? (
-                  <TouchableOpacity onPress={() => setStep(1)}>
-                    <Text style={styles.backStepText}>‹ type</Text>
+                  <TouchableOpacity
+                    style={styles.backStepBtn}
+                    onPress={() => setStep(1)}
+                  >
+                    <Feather name="chevron-left" size={16} color="#5C5248" />
+                    <Text style={styles.backStepText}>type</Text>
                   </TouchableOpacity>
                 ) : (
-                  <View style={{ width: 42 }} />
+                  <View style={{ width: 48 }} />
                 )}
                 <Text style={styles.titleNoMargin}>
-                  {isEditing ? 'Edit Notebook' : 'New Notebook'}
+                  {isEditing
+                    ? 'Edit Notebook'
+                    : type === 'planner'
+                    ? 'New Planner'
+                    : 'New Journal'}
                 </Text>
-                <View style={styles.typeTag}>
-                  <Text style={styles.typeTagText}>{type}</Text>
-                </View>
+                <View style={{ width: 48 }} />
               </View>
 
-              {/* Mini book preview */}
-              <View style={[styles.bookPreview, { backgroundColor: coverColor }]}>
-                <NotebookCoverPattern design={coverDesign} />
-                <View style={styles.bookSpine} />
-                <Text style={styles.bookPreviewType}>{type}</Text>
-                <Text style={styles.bookPreviewText} numberOfLines={2}>
-                  {name || 'notebook name'}
-                </Text>
+              {/* Realistic Live Book Preview */}
+              <View style={styles.previewContainer}>
+                <RealisticNotebookCover
+                  type={type}
+                  coverColor={coverColor}
+                  coverDesign={coverDesign}
+                  width={96}
+                  height={128}
+                />
               </View>
 
               {/* Name input */}
               <TextInput
                 style={styles.nameInput}
-                placeholder="notebook name..."
-                placeholderTextColor="#A8A398"
+                placeholder={
+                  type === 'planner' ? 'planner name...' : 'notebook name...'
+                }
+                placeholderTextColor="#9A948D"
                 value={name}
                 onChangeText={setName}
                 maxLength={40}
                 autoFocus
               />
 
-              {/* Cover Design picker */}
-              <Text style={styles.colorLabel}>cover design</Text>
+              {/* Cover Design picker (specific to Journal or Planner) */}
+              <Text style={styles.sectionLabel}>cover style</Text>
               <View style={styles.designRow}>
-                {COVER_DESIGNS.map((d) => {
+                {activeDesigns.map((d) => {
                   const selected = coverDesign === d.id;
                   return (
                     <TouchableOpacity
@@ -271,10 +251,10 @@ export default function NotebookFormModal({
                 })}
               </View>
 
-              {/* Color picker */}
-              <Text style={styles.colorLabel}>background color</Text>
+              {/* Color picker (specific to Journal or Planner) */}
+              <Text style={styles.sectionLabel}>cover color</Text>
               <View style={styles.colorGrid}>
-                {NOTEBOOK_COVER_COLORS.map((color) => (
+                {activeColors.map((color) => (
                   <TouchableOpacity
                     key={color}
                     style={[
@@ -320,9 +300,9 @@ const styles = StyleSheet.create({
   sheet: {
     width: '100%',
     maxHeight: '88%',
-    backgroundColor: '#FAF7F0',
-    borderRadius: 20,
-    padding: 22,
+    backgroundColor: '#f5f5f7',
+    borderRadius: 18,
+    padding: 20,
     shadowColor: '#000',
     shadowOpacity: 0.15,
     shadowOffset: { width: 0, height: 6 },
@@ -331,14 +311,14 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#3E3834',
+    color: '#2C2724',
     fontFamily: 'System',
     marginBottom: 6,
     textAlign: 'center',
   },
   subtitle: {
     fontSize: 12,
-    color: '#8C8078',
+    color: '#7C7269',
     fontFamily: 'System',
     textAlign: 'center',
     marginBottom: 18,
@@ -350,7 +330,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#ECE7DF',
+    borderColor: '#E5E5EA',
     marginBottom: 12,
     gap: 12,
   },
@@ -366,13 +346,9 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 12,
-    backgroundColor: '#CFDBEC',
+    backgroundColor: '#3A3A3C',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  typeIcon: {
-    fontSize: 18,
-    color: '#3E3834',
   },
   typeTextWrap: {
     flex: 1,
@@ -380,7 +356,7 @@ const styles = StyleSheet.create({
   typeTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#3E3834',
+    color: '#2C2724',
     fontFamily: 'System',
     marginBottom: 3,
   },
@@ -390,16 +366,13 @@ const styles = StyleSheet.create({
     fontFamily: 'System',
     lineHeight: 16,
   },
-  typeChevron: {
-    fontSize: 20,
-    color: '#8C8078',
-  },
   cancelFullBtn: {
     marginTop: 6,
     paddingVertical: 12,
-    borderRadius: 14,
+    borderRadius: 22,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#ECE7DF',
+    borderColor: '#E5E5EA',
     alignItems: 'center',
   },
   step2Header: {
@@ -408,82 +381,42 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 16,
   },
+  backStepBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: 48,
+  },
   backStepText: {
     fontSize: 13,
-    color: '#7b6960',
+    color: '#5C5248',
     fontFamily: 'System',
-    fontWeight: '700',
+    fontWeight: '600',
   },
   titleNoMargin: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#3E3834',
+    color: '#2C2724',
     fontFamily: 'System',
   },
-  typeTag: {
-    backgroundColor: '#EFE9DE',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  typeTagText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#453831',
-    fontFamily: 'System',
-  },
-  bookPreview: {
-    width: 84,
-    height: 114,
-    borderRadius: 8,
-    borderTopRightRadius: 12,
-    borderBottomRightRadius: 12,
-    alignSelf: 'center',
-    marginBottom: 16,
-    overflow: 'hidden',
-    position: 'relative',
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowOffset: { width: 2, height: 3 },
-    shadowRadius: 5,
-    justifyContent: 'space-between',
-    padding: 8,
-    paddingLeft: 13,
-  },
-  bookSpine: {
-    position: 'absolute',
-    left: 6,
-    top: 0,
-    bottom: 0,
-    width: 2,
-    backgroundColor: 'rgba(0,0,0,0.08)',
-  },
-  bookPreviewType: {
-    fontSize: 8,
-    color: 'rgba(62, 56, 52, 0.7)',
-    fontFamily: 'System',
-    textTransform: 'uppercase',
-  },
-  bookPreviewText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#3E3834',
-    fontFamily: 'System',
+  previewContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 18,
   },
   nameInput: {
     borderWidth: 1,
-    borderColor: '#ECE7DF',
-    borderRadius: 12,
+    borderColor: '#E5E5EA',
+    borderRadius: 10,
     padding: 13,
     fontSize: 14,
-    color: '#3E3834',
+    color: '#2C2724',
     fontFamily: 'System',
-    backgroundColor: '#FFF',
+    backgroundColor: '#FFFFFF',
     marginBottom: 14,
   },
-  colorLabel: {
+  sectionLabel: {
     fontSize: 11,
-    color: '#8C8078',
+    color: '#7C7269',
     fontFamily: 'System',
     marginBottom: 8,
   },
@@ -497,13 +430,13 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#ECE7DF',
+    borderColor: '#E5E5EA',
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
   },
   designPillSelected: {
-    backgroundColor: '#3E3834',
-    borderColor: '#3E3834',
+    backgroundColor: '#2C2724',
+    borderColor: '#2C2724',
   },
   designPillText: {
     fontSize: 11,
@@ -511,7 +444,7 @@ const styles = StyleSheet.create({
     color: '#7C7269',
   },
   designPillTextSelected: {
-    color: '#FAF7F0',
+    color: '#FFFFFF',
     fontWeight: '700',
   },
   colorGrid: {
@@ -528,8 +461,8 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   colorSwatchSelected: {
-    borderColor: '#3E3834',
-    transform: [{ scale: 1.15 }],
+    borderColor: '#2C2724',
+    transform: [{ scale: 1.14 }],
   },
   buttonRow: {
     flexDirection: 'row',
@@ -538,30 +471,32 @@ const styles = StyleSheet.create({
   cancelBtn: {
     flex: 1,
     paddingVertical: 13,
-    borderRadius: 14,
+    borderRadius: 22,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#ECE7DF',
+    borderColor: '#E5E5EA',
     alignItems: 'center',
   },
   cancelText: {
     fontSize: 14,
-    color: '#8C8078',
+    color: '#7C7269',
     fontFamily: 'System',
+    fontWeight: '600',
   },
   saveBtn: {
     flex: 1,
     paddingVertical: 13,
-    borderRadius: 14,
-    backgroundColor: '#3E3834',
+    borderRadius: 22,
+    backgroundColor: '#2C2724',
     alignItems: 'center',
   },
   saveBtnDisabled: {
-    backgroundColor: '#B8AFA8',
+    backgroundColor: '#B8B4AF',
   },
   saveText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#FAF7F0',
+    color: '#FFFFFF',
     fontFamily: 'System',
   },
 });

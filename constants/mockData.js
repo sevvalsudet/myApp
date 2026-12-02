@@ -37,8 +37,8 @@ export const MOCK_NOTEBOOKS = [
 export const MOCK_MOODS = [
   { id: 'calm', label: 'Calm', emoji: '☁️', face: '˘◡˘', color: '#D1E5F8' },
   { id: 'happy', label: 'Happy', emoji: '✨', face: '◠‿◠', color: '#FDE5B5' },
-  { id: 'sleepy', label: 'Sleepy', emoji: '🌙', face: '—‿—', color: '#E7DBF8' },
-  { id: 'thoughtful', label: 'Thoughtful', emoji: '☕', face: '•‿•', color: '#D3EBD5' },
+  { id: 'sleepy', label: 'Sleepy', emoji: '🌙', face: '— —', color: '#E7DBF8' },
+  { id: 'thoughtful', label: 'Thoughtful', emoji: '☕', face: '• •', color: '#D3EBD5' },
   { id: 'tired', label: 'Tired', emoji: '🕯️', face: '·_·', color: '#F9D4BE' },
   { id: 'peaceful', label: 'Peaceful', emoji: '🌿', face: 'ᵕ̈', color: '#D9D5D0' },
 ];

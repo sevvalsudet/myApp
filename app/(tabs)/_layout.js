@@ -1,5 +1,6 @@
 import { Tabs } from 'expo-router';
 import { Text, StyleSheet, Platform, View } from 'react-native';
+import { Feather, Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../constants/colors';
 
 /**
@@ -12,6 +13,7 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        animation: 'fade',
         tabBarActiveTintColor: Colors.primaryDark,
         tabBarInactiveTintColor: Colors.textMuted,
         tabBarStyle: styles.tabBar,
@@ -25,9 +27,11 @@ export default function TabLayout() {
           title: 'Home',
           tabBarLabel: 'Home',
           tabBarIcon: ({ focused }) => (
-            <Text style={[styles.tabIcon, focused && styles.activeTabIcon]}>
-              ⌂
-            </Text>
+            <Feather
+              name="home"
+              size={20}
+              color={focused ? Colors.primaryDark : Colors.textMuted}
+            />
           ),
         }}
       />
@@ -38,10 +42,13 @@ export default function TabLayout() {
         options={{
           title: 'Journal',
           tabBarLabel: 'Journal',
+          tabBarStyle: [styles.tabBar, styles.journalTabBar],
           tabBarIcon: ({ focused }) => (
-            <Text style={[styles.tabIcon, focused && styles.activeTabIcon]}>
-              ≡
-            </Text>
+            <Feather
+              name="book"
+              size={20}
+              color={focused ? Colors.primaryDark : Colors.textMuted}
+            />
           ),
         }}
       />
@@ -53,9 +60,11 @@ export default function TabLayout() {
           title: 'Planner',
           tabBarLabel: 'Planner',
           tabBarIcon: ({ focused }) => (
-            <Text style={[styles.tabIcon, focused && styles.activeTabIcon]}>
-              ▦
-            </Text>
+            <Feather
+              name="calendar"
+              size={20}
+              color={focused ? Colors.primaryDark : Colors.textMuted}
+            />
           ),
         }}
       />
@@ -67,9 +76,11 @@ export default function TabLayout() {
           title: 'Notebooks',
           tabBarLabel: 'Notebooks',
           tabBarIcon: ({ focused }) => (
-            <Text style={[styles.tabIcon, focused && styles.activeTabIcon]}>
-              ☵
-            </Text>
+            <Ionicons
+              name="library-outline"
+              size={21}
+              color={focused ? Colors.primaryDark : Colors.textMuted}
+            />
           ),
         }}
       />
@@ -87,17 +98,21 @@ export default function TabLayout() {
 
 const styles = StyleSheet.create({
   tabBar: {
-    backgroundColor: '#FAF7F0',
+    backgroundColor: '#f5f5f7',
     borderTopWidth: 1,
     borderTopColor: Colors.border,
     elevation: 0,
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
+    shadowColor: '#f5f5f7',
     shadowOffset: { width: 0, height: -2 },
     shadowRadius: 6,
     height: Platform.OS === 'ios' ? 84 : 64,
     paddingTop: 8,
     paddingBottom: Platform.OS === 'ios' ? 24 : 10,
+  },
+  journalTabBar: {
+    backgroundColor: '#F6F2EA',
+    borderTopColor: '#EAE4DA',
+    shadowColor: '#F6F2EA',
   },
   tabBarLabel: {
     fontSize: 11,

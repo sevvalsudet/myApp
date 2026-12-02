@@ -468,7 +468,7 @@ export default function EventFormModal({
                 <Switch
                   value={reminder}
                   onValueChange={handleToggleReminder}
-                  trackColor={{ false: '#DFD9CE', true: Colors.primary }}
+                  trackColor={{ false: '#E0E0E5', true: '#ff4245' }}
                   thumbColor="#FFFFFF"
                 />
               </View>
@@ -514,11 +514,11 @@ const styles = StyleSheet.create({
   sheet: {
     width: '100%',
     maxHeight: '88%',
-    backgroundColor: '#FAF7F0',
-    borderRadius: 20,
-    padding: 22,
+    backgroundColor: '#f5f5f7',
+    borderRadius: 18,
+    padding: 20,
     shadowColor: '#000',
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.14,
     shadowOffset: { width: 0, height: 6 },
     shadowRadius: 20,
   },
@@ -540,8 +540,8 @@ const styles = StyleSheet.create({
   input: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
+    borderColor: '#E5E5EA',
+    borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 11,
     fontSize: 14,
@@ -558,8 +558,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
+    borderColor: '#E5E5EA',
+    borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
@@ -575,11 +575,11 @@ const styles = StyleSheet.create({
   },
   miniCalContainer: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
+    borderRadius: 12,
     padding: 12,
     marginTop: 8,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#E5E5EA',
   },
   miniCalHeader: {
     flexDirection: 'row',
@@ -591,13 +591,13 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: Colors.surfaceWarm,
+    backgroundColor: '#f5f5f7',
     alignItems: 'center',
     justifyContent: 'center',
   },
   miniNavArrow: {
     fontSize: 18,
-    color: Colors.primaryDark,
+    color: Colors.text,
     lineHeight: 20,
   },
   miniCalTitle: {
@@ -614,7 +614,7 @@ const styles = StyleSheet.create({
     width: '14.2857%',
     textAlign: 'center',
     fontSize: 10,
-    color: Colors.textMuted,
+    color: Colors.textSecondary,
     fontFamily: 'System',
   },
   miniGrid: {
@@ -629,11 +629,10 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   miniCellToday: {
-    borderWidth: 1,
-    borderColor: Colors.accent,
+    backgroundColor: '#EFEFF4',
   },
   miniCellSelected: {
-    backgroundColor: Colors.primaryDark,
+    backgroundColor: '#ff4245',
   },
   miniCellText: {
     fontSize: 12,
@@ -641,7 +640,7 @@ const styles = StyleSheet.create({
     fontFamily: 'System',
   },
   miniCellTextSelected: {
-    color: '#FAF7F0',
+    color: '#FFFFFF',
     fontWeight: '700',
   },
   timePickerContainer: {
@@ -649,11 +648,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
+    borderRadius: 12,
     padding: 12,
     marginTop: 8,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#E5E5EA',
     gap: 12,
   },
   timeColumnWrapper: {
@@ -677,7 +676,7 @@ const styles = StyleSheet.create({
     marginVertical: 2,
   },
   timeOptionSelected: {
-    backgroundColor: Colors.primaryDark,
+    backgroundColor: '#ff4245',
   },
   timeOptionText: {
     fontSize: 15,
@@ -685,13 +684,13 @@ const styles = StyleSheet.create({
     fontFamily: 'System',
   },
   timeOptionTextSelected: {
-    color: '#FAF7F0',
+    color: '#FFFFFF',
     fontWeight: '700',
   },
   timeColon: {
     fontSize: 20,
     fontWeight: '700',
-    color: Colors.primaryDark,
+    color: Colors.text,
     marginTop: 14,
   },
   notebookRow: {
@@ -704,15 +703,15 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: Colors.surfaceWarm,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#E5E5EA',
     marginRight: 8,
   },
   notebookChipSelected: {
-    borderColor: Colors.primaryDark,
-    backgroundColor: Colors.accentPill,
+    borderColor: '#ff4245',
+    backgroundColor: '#FFF2F2',
   },
   notebookDot: {
     width: 10,
@@ -725,7 +724,7 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   notebookChipTextSelected: {
-    color: Colors.primaryDark,
+    color: '#ff4245',
     fontWeight: '700',
   },
   reminderRow: {
@@ -736,9 +735,9 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 14,
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#E5E5EA',
   },
   reminderTitle: {
     fontSize: 13,
@@ -760,21 +759,23 @@ const styles = StyleSheet.create({
   cancelBtn: {
     flex: 1,
     paddingVertical: 13,
-    borderRadius: 14,
+    borderRadius: 24,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#E5E5EA',
     alignItems: 'center',
   },
   cancelText: {
     fontSize: 14,
     color: Colors.textSecondary,
     fontFamily: 'System',
+    fontWeight: '600',
   },
   saveBtn: {
     flex: 1,
     paddingVertical: 13,
-    borderRadius: 14,
-    backgroundColor: Colors.primaryDark,
+    borderRadius: 24,
+    backgroundColor: '#ff4245',
     alignItems: 'center',
   },
   saveBtnDisabled: {
@@ -783,7 +784,7 @@ const styles = StyleSheet.create({
   saveText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#FAF7F0',
+    color: '#FFFFFF',
     fontFamily: 'System',
   },
 });

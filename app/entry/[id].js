@@ -7,35 +7,61 @@ import {
   TouchableOpacity,
   Alert,
   Image,
+  Share,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { Colors } from '../../constants/colors';
 import { getEntryById, deleteEntry } from '../../database/db';
 import { parsePhotoUris } from '../../utils/fileUtils';
+import { MONTH_NAMES } from '../../utils/dateUtils';
+
+const JOURNAL_BG = '#F6F2EA';
+const JOURNAL_SURFACE = '#FAF7F1';
+const JOURNAL_LINE = '#E3DCD1';
+const JOURNAL_TEXT = '#2C2724';
+const JOURNAL_MUTED = '#8A8077';
+
+function formatMonthDay(isoString) {
+  if (!isoString) return '';
+  try {
+    const d = new Date(isoString);
+    if (Number.isNaN(d.getTime())) return '';
+    return `${MONTH_NAMES[d.getMonth()].slice(0, 3).toLowerCase()} ${d.getDate()}`;
+  } catch (_) {
+    return '';
+  }
+}
+
+function formatTime24(isoString) {
+  if (!isoString) return '';
+  try {
+    const d = new Date(isoString);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+  } catch (_) {
+    return '';
+  }
+}
 
 /**
  * 6. Entry Detail Screen
- * Displays a single journal fragment from SQLite by ID.
- * Features top-right edit & delete buttons, and multi-photo horizontal display.
+ * Seamless paper layout matching Journal screen (no cards/shadows).
+ * Tapping title, content, or "+ add to note" immediately opens the full editor (entry/create)
+ * with photo, music, movie, quote, and photo removal support.
  */
 export default function EntryDetailScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
+
   const [entry, setEntry] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Reload entry whenever screen comes into focus (e.g. after returning from edit)
-  useFocusEffect(
-    useCallback(() => {
-      if (id) {
-        loadEntry(id);
-      }
-    }, [id])
-  );
-
-  const loadEntry = (entryId) => {
+  const loadEntry = useCallback((entryId) => {
     try {
       const record = getEntryById(entryId);
       setEntry(record);
@@ -44,22 +70,44 @@ export default function EntryDetailScreen() {
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (id) {
+        loadEntry(id);
+      }
+    }, [id, loadEntry])
+  );
+
+  // Open full editor (identical to New Entry screen, with photo removal & highlights)
+  const handleOpenEditor = () => {
+    if (!entry) return;
+    router.push({
+      pathname: '/entry/create',
+      params: { id: entry.id },
+    });
   };
 
-  // Navigate to edit screen with current entry ID
-  const handleEdit = () => {
-    if (entry) {
-      router.push({
-        pathname: '/entry/create',
-        params: { id: entry.id },
+  const handleShare = async () => {
+    if (!entry) return;
+    try {
+      const hasTitle =
+        entry.title &&
+        entry.title.trim() !== '' &&
+        entry.title !== 'Untitled Fragment';
+      const prefix = hasTitle ? `${entry.title}\n\n` : '';
+      await Share.share({
+        message: `${prefix}${entry.content || ''}`,
       });
+    } catch (error) {
+      console.error('Share failed:', error);
     }
   };
 
-  // Delete entry with confirmation dialog
   const handleDelete = () => {
     Alert.alert(
-      'Delete Fragment',
+      'Delete Note',
       'Are you sure you want to permanently delete this memory?',
       [
         { text: 'Cancel', style: 'cancel' },
@@ -80,17 +128,24 @@ export default function EntryDetailScreen() {
     );
   };
 
-  // Helper date/time formatting
-  const formattedDateTime = entry?.createdAt
-    ? new Date(entry.createdAt).toLocaleDateString('en-GB', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    : '';
+  const handleMoreMenu = () => {
+    Alert.alert('Note Options', undefined, [
+      {
+        text: 'Edit Note',
+        onPress: handleOpenEditor,
+      },
+      {
+        text: 'Share',
+        onPress: handleShare,
+      },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: handleDelete,
+      },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
 
   const photos = parsePhotoUris(entry?.photoUri);
 
@@ -98,7 +153,7 @@ export default function EntryDetailScreen() {
     return (
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.centerContainer}>
-          <Text style={styles.loadingText}>Loading fragment...</Text>
+          <Text style={styles.loadingText}>Loading note...</Text>
         </View>
       </SafeAreaView>
     );
@@ -109,15 +164,15 @@ export default function EntryDetailScreen() {
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.header}>
           <TouchableOpacity
-            style={styles.circleButton}
+            style={styles.backBtn}
             onPress={() => router.back()}
             activeOpacity={0.7}
           >
-            <Text style={styles.backArrow}>‹</Text>
+            <Feather name="chevron-left" size={26} color={JOURNAL_TEXT} />
           </TouchableOpacity>
         </View>
         <View style={styles.centerContainer}>
-          <Text style={styles.notFoundTitle}>Fragment Not Found</Text>
+          <Text style={styles.notFoundTitle}>Note Not Found</Text>
           <Text style={styles.notFoundSub}>
             This memory may have been removed or does not exist.
           </Text>
@@ -126,135 +181,170 @@ export default function EntryDetailScreen() {
     );
   }
 
+  const displayTitle =
+    entry.title &&
+    entry.title.trim() !== '' &&
+    entry.title !== 'Untitled Fragment'
+      ? entry.title
+      : null;
+
   return (
-    <SafeAreaView style={styles.safeArea}>
-      {/* Top Header */}
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      {/* Top Minimal Header */}
       <View style={styles.header}>
         <TouchableOpacity
-          style={styles.circleButton}
+          style={styles.backBtn}
           onPress={() => router.back()}
           activeOpacity={0.7}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Text style={styles.backArrow}>‹</Text>
+          <Feather name="chevron-left" size={26} color={JOURNAL_TEXT} />
         </TouchableOpacity>
 
-        {/* Notebook Tag */}
-        <View style={styles.notebookBadge}>
-          <Text style={styles.notebookBadgeText}>
-            {entry.notebookName || entry.notebookId || 'daily things'}
-          </Text>
-        </View>
-
-        {/* Single Action Buttons in Top Right: Edit & Red Delete X */}
-        <View style={styles.actionRow}>
+        <View style={styles.headerPill}>
           <TouchableOpacity
-            style={styles.circleButton}
-            onPress={handleEdit}
+            style={styles.headerPillBtn}
+            onPress={handleShare}
             activeOpacity={0.7}
           >
-            <Feather name="edit-2" size={15} color="#3E3834" />
+            <Feather name="send" size={16} color={JOURNAL_TEXT} />
           </TouchableOpacity>
+          <View style={styles.headerPillDivider} />
           <TouchableOpacity
-            style={styles.circleButton}
-            onPress={handleDelete}
+            style={styles.headerPillBtn}
+            onPress={handleMoreMenu}
             activeOpacity={0.7}
           >
-            <Text style={[styles.actionEmoji, styles.deleteRedText]}>✕</Text>
+            <Feather name="more-horizontal" size={18} color={JOURNAL_TEXT} />
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* Main Journal Page Card */}
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.pageCard}>
-          {/* Metadata Row: Date & Mood */}
-          <View style={styles.metaRow}>
-            <Text style={styles.metaText}>{formattedDateTime}</Text>
-            {entry.mood ? (
-              <View style={styles.moodPill}>
-                <Text style={styles.moodPillText}>{entry.mood}</Text>
-              </View>
-            ) : null}
-          </View>
+        {/* Notebook label & Note Title */}
+        <View style={styles.titleBlock}>
+          <Text style={styles.notebookSubLabel}>
+            {entry.notebookName || 'daily things'}
+          </Text>
 
-          {/* Full Title (only displayed if provided) */}
-          {entry.title &&
-          entry.title.trim() !== '' &&
-          entry.title !== 'Untitled Fragment' ? (
-            <Text style={styles.entryTitle}>{entry.title}</Text>
-          ) : null}
-
-          <View style={styles.divider} />
-
-          {/* Attached Photos: 1 photo = larger; >1 photos = smaller side-by-side scrollable */}
-          {photos.length === 1 && (
-            <View style={styles.singlePhotoContainer}>
-              <Image
-                source={{ uri: photos[0] }}
-                style={styles.singlePhotoImage}
-                resizeMode="cover"
-              />
-            </View>
-          )}
-
-          {photos.length > 1 && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.multiPhotosScroll}
+          <TouchableOpacity activeOpacity={0.7} onPress={handleOpenEditor}>
+            <Text
+              style={[
+                styles.titleDisplay,
+                !displayTitle && styles.titlePlaceholder,
+              ]}
             >
-              {photos.map((uri, idx) => (
-                <View key={`${uri}_${idx}`} style={styles.multiPhotoCard}>
-                  <Image
-                    source={{ uri }}
-                    style={styles.multiPhotoImage}
-                    resizeMode="cover"
-                  />
-                </View>
-              ))}
-            </ScrollView>
-          )}
+              {displayTitle || 'untitled note'}
+            </Text>
+          </TouchableOpacity>
+        </View>
 
-          {/* Full Body Content */}
-          <Text style={styles.bodyText}>{entry.content}</Text>
+        {/* Timeline Row: Date + Time + Vertical Line on Left, Photos & Body on Right */}
+        <View style={styles.timelineBlock}>
+          <Text style={styles.dateHeading}>
+            {formatMonthDay(entry.createdAt)}
+          </Text>
+          <View style={styles.shortTopLine} />
 
-          {/* Daily Highlights Section (Optional Info) */}
-          {(entry.songOfTheDay || entry.movieOfTheDay || entry.quote) && (
-            <View style={styles.highlightsCard}>
-              <Text style={styles.highlightsCardTitle}>Daily Highlights</Text>
-              {entry.songOfTheDay ? (
-                <View style={styles.highlightLine}>
-                  <Text style={styles.highlightLineTag}>song ·</Text>
-                  <Text style={styles.highlightLineText}>
-                    {entry.songOfTheDay}
-                  </Text>
-                </View>
-              ) : null}
-              {entry.movieOfTheDay ? (
-                <View style={styles.highlightLine}>
-                  <Text style={styles.highlightLineTag}>movie ·</Text>
-                  <Text style={styles.highlightLineText}>
-                    {entry.movieOfTheDay}
-                  </Text>
-                </View>
-              ) : null}
-              {entry.quote ? (
-                <View style={styles.highlightLine}>
-                  <Text style={styles.highlightLineTag}>quote ·</Text>
-                  <Text style={styles.highlightLineText}>
-                    “{entry.quote}”
-                  </Text>
-                </View>
-              ) : null}
+          <View style={styles.timelineMainRow}>
+            {/* Left Column: Time + Vertical Timeline Line */}
+            <View style={styles.leftRail}>
+              <Text style={styles.timeText}>
+                {formatTime24(entry.createdAt)}
+              </Text>
+              <View style={styles.verticalLine} />
             </View>
-          )}
 
-          <View style={styles.cardFooter}>
-            <Text style={styles.endStamp}>— fragment end —</Text>
+            {/* Right Column: Photos + Seamless Body */}
+            <View style={styles.rightContent}>
+              {photos.length > 0 && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.photosScroll}
+                >
+                  {photos.map((uri, idx) => (
+                    <TouchableOpacity
+                      key={`${uri}_${idx}`}
+                      activeOpacity={0.85}
+                      onPress={handleOpenEditor}
+                    >
+                      <Image
+                        source={{ uri }}
+                        style={[
+                          styles.photoCard,
+                          photos.length === 1 && styles.photoCardSingle,
+                        ]}
+                        resizeMode="cover"
+                      />
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              )}
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={handleOpenEditor}
+              >
+                <Text style={styles.bodyText}>{entry.content}</Text>
+              </TouchableOpacity>
+
+              {/* Optional Highlights (if present) */}
+              {(entry.songOfTheDay ||
+                entry.movieOfTheDay ||
+                entry.quote) && (
+                <TouchableOpacity
+                  style={styles.highlightsBlock}
+                  activeOpacity={0.8}
+                  onPress={handleOpenEditor}
+                >
+                  {entry.songOfTheDay ? (
+                    <View style={styles.highlightRow}>
+                      <Feather name="music" size={12} color={JOURNAL_MUTED} />
+                      <Text style={styles.highlightText}>
+                        {entry.songOfTheDay}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {entry.movieOfTheDay ? (
+                    <View style={styles.highlightRow}>
+                      <Feather name="film" size={12} color={JOURNAL_MUTED} />
+                      <Text style={styles.highlightText}>
+                        {entry.movieOfTheDay}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {entry.quote ? (
+                    <View style={styles.highlightRow}>
+                      <Feather
+                        name="message-square"
+                        size={12}
+                        color={JOURNAL_MUTED}
+                      />
+                      <Text style={styles.highlightText}>
+                        “{entry.quote}”
+                      </Text>
+                    </View>
+                  ) : null}
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
+
+          {/* Bottom "+ add to note" prompt */}
+          <TouchableOpacity
+            style={styles.addToNoteRow}
+            activeOpacity={0.7}
+            onPress={handleOpenEditor}
+          >
+            <View style={styles.addToNotePlusCol}>
+              <Feather name="plus" size={18} color={JOURNAL_MUTED} />
+            </View>
+            <Text style={styles.addToNoteText}>add to note</Text>
+          </TouchableOpacity>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -264,7 +354,7 @@ export default function EntryDetailScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: JOURNAL_BG,
   },
   centerContainer: {
     flex: 1,
@@ -274,19 +364,19 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: 14,
-    color: Colors.textSecondary,
+    color: JOURNAL_MUTED,
     fontFamily: 'System',
   },
   notFoundTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: Colors.text,
+    color: JOURNAL_TEXT,
     fontFamily: 'System',
     marginBottom: 8,
   },
   notFoundSub: {
     fontSize: 13,
-    color: Colors.textSecondary,
+    color: JOURNAL_MUTED,
     fontFamily: 'System',
     textAlign: 'center',
   },
@@ -294,191 +384,156 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    paddingHorizontal: 18,
+    paddingTop: 6,
+    paddingBottom: 12,
   },
-  circleButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: Colors.surface,
+  backBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+  },
+  headerPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: JOURNAL_SURFACE,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#EBE5DC',
+    height: 38,
+    paddingHorizontal: 4,
+  },
+  headerPillBtn: {
+    paddingHorizontal: 12,
+    height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: Colors.border,
   },
-  backArrow: {
-    fontSize: 26,
-    color: Colors.text,
-    lineHeight: 28,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  actionEmoji: {
-    fontSize: 16,
-    color: Colors.text,
-  },
-  deleteRedText: {
-    color: '#E04B4B',
-    fontWeight: '700',
-  },
-  notebookBadge: {
-    backgroundColor: Colors.accentPill,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  notebookBadgeText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.primaryDark,
-    fontFamily: 'System',
+  headerPillDivider: {
+    width: 1,
+    height: 16,
+    backgroundColor: '#E6E0D6',
   },
   scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 40,
+    paddingHorizontal: 20,
+    paddingBottom: 60,
   },
-  pageCard: {
-    backgroundColor: Colors.surfaceCard,
-    borderRadius: 24,
-    padding: 22,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 10,
+  titleBlock: {
+    marginTop: 4,
+    marginBottom: 28,
   },
-  metaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  metaText: {
-    fontSize: 12,
-    color: Colors.textMuted,
+  notebookSubLabel: {
+    fontSize: 13,
+    color: JOURNAL_MUTED,
     fontFamily: 'System',
-    fontWeight: '600',
-  },
-  moodPill: {
-    backgroundColor: Colors.accentPill,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  moodPillText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: Colors.primaryDark,
-    fontFamily: 'System',
-  },
-  entryTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: Colors.text,
-    fontFamily: 'Courier',
     marginBottom: 6,
   },
-  divider: {
-    height: 1,
-    backgroundColor: Colors.borderSubtle,
-    marginVertical: 14,
+  titleDisplay: {
+    fontSize: 28,
+    fontWeight: '400',
+    color: JOURNAL_TEXT,
+    fontFamily: 'System',
+    letterSpacing: -0.3,
   },
-
-  // Single Photo: larger
-  singlePhotoContainer: {
-    width: '100%',
-    height: 220,
-    borderRadius: 16,
-    marginBottom: 18,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: Colors.border,
+  titlePlaceholder: {
+    color: '#9A8F85',
   },
-  singlePhotoImage: {
-    width: '100%',
-    height: '100%',
+  timelineBlock: {
+    flex: 1,
   },
-
-  // Multi Photos: smaller side-by-side scrollable
-  multiPhotosScroll: {
+  dateHeading: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: JOURNAL_TEXT,
+    fontFamily: 'System',
+    marginBottom: 6,
+  },
+  shortTopLine: {
+    width: 1,
+    height: 14,
+    backgroundColor: JOURNAL_LINE,
+    marginLeft: 10,
+    marginBottom: 6,
+  },
+  timelineMainRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    paddingBottom: 14,
+    alignItems: 'stretch',
+  },
+  leftRail: {
+    width: 58,
+    alignItems: 'flex-start',
+    paddingRight: 10,
+  },
+  timeText: {
+    fontSize: 11,
+    color: JOURNAL_MUTED,
+    fontFamily: 'System',
     marginBottom: 8,
   },
-  multiPhotoCard: {
-    width: 140,
-    height: 185,
-    borderRadius: 14,
-    marginRight: 10,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: Colors.border,
+  verticalLine: {
+    flex: 1,
+    width: 1,
+    minHeight: 160,
+    backgroundColor: JOURNAL_LINE,
+    marginLeft: 10,
   },
-  multiPhotoImage: {
-    width: '100%',
-    height: '100%',
+  rightContent: {
+    flex: 1,
+    paddingBottom: 16,
   },
-
+  photosScroll: {
+    gap: 8,
+    marginBottom: 14,
+  },
+  photoCard: {
+    width: 148,
+    height: 196,
+    borderRadius: 12,
+    backgroundColor: '#EBE5DC',
+  },
+  photoCardSingle: {
+    width: 240,
+    height: 220,
+  },
   bodyText: {
     fontSize: 15,
-    color: Colors.text,
-    lineHeight: 26,
-    fontFamily: 'System',
+    color: JOURNAL_TEXT,
+    lineHeight: 25,
+    fontFamily: 'Courier',
   },
-  highlightsCard: {
+  highlightsBlock: {
     marginTop: 20,
-    padding: 14,
-    backgroundColor: Colors.surfaceWarm,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: JOURNAL_LINE,
     gap: 8,
   },
-  highlightsCardTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.text,
-    fontFamily: 'System',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 2,
-  },
-  highlightLine: {
+  highlightRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  highlightLineTag: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primary,
-    fontFamily: 'System',
-    textTransform: 'uppercase',
-  },
-  highlightLineText: {
+  highlightText: {
     flex: 1,
     fontSize: 13,
-    color: Colors.text,
+    color: JOURNAL_MUTED,
     fontFamily: 'System',
   },
-  cardFooter: {
-    marginTop: 28,
+  addToNoteRow: {
+    flexDirection: 'row',
     alignItems: 'center',
+    marginTop: 10,
+    paddingVertical: 8,
   },
-  endStamp: {
-    fontSize: 12,
-    color: Colors.textMuted,
+  addToNotePlusCol: {
+    width: 58,
+    alignItems: 'flex-start',
+    paddingLeft: 2,
+  },
+  addToNoteText: {
+    fontSize: 14,
+    color: JOURNAL_MUTED,
     fontFamily: 'System',
-    fontStyle: 'italic',
   },
 });

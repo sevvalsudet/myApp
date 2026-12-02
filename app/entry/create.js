@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import { Feather } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { createEntry, getEntryById, updateEntry, getAllNotebooks } from '../../database/db';
 import { saveImageLocally, parsePhotoUris } from '../../utils/fileUtils';
@@ -350,7 +351,7 @@ export default function CreateEntryScreen() {
             onPress={handlePickPhotos}
             activeOpacity={0.7}
           >
-            <Text style={styles.cameraIcon}>📷</Text>
+            <Feather name="camera" size={18} color="#3E3834" />
           </TouchableOpacity>
         </View>
 
@@ -491,7 +492,8 @@ export default function CreateEntryScreen() {
         {/* Active Highlight Quick Input Strip */}
         {activeHighlightTab === 'music' && (
           <View style={styles.highlightActiveStrip}>
-            <Text style={styles.highlightActiveBadge}>♫ Song</Text>
+            <Feather name="music" size={14} color="#7A6B62" />
+            <Text style={styles.highlightActiveBadge}>Song</Text>
             <TextInput
               style={styles.highlightActiveInput}
               placeholder="Song of the day / artist..."
@@ -504,14 +506,15 @@ export default function CreateEntryScreen() {
               onPress={() => setActiveHighlightTab(null)}
               style={styles.highlightCloseBtn}
             >
-              <Text style={styles.highlightCloseText}>✓</Text>
+              <Feather name="check" size={15} color="#2E2925" />
             </TouchableOpacity>
           </View>
         )}
 
         {activeHighlightTab === 'movie' && (
           <View style={styles.highlightActiveStrip}>
-            <Text style={styles.highlightActiveBadge}>🎬 Movie</Text>
+            <Feather name="film" size={14} color="#7A6B62" />
+            <Text style={styles.highlightActiveBadge}>Movie</Text>
             <TextInput
               style={styles.highlightActiveInput}
               placeholder="Movie or show of the day..."
@@ -524,14 +527,15 @@ export default function CreateEntryScreen() {
               onPress={() => setActiveHighlightTab(null)}
               style={styles.highlightCloseBtn}
             >
-              <Text style={styles.highlightCloseText}>✓</Text>
+              <Feather name="check" size={15} color="#2E2925" />
             </TouchableOpacity>
           </View>
         )}
 
         {activeHighlightTab === 'quote' && (
           <View style={styles.highlightActiveStrip}>
-            <Text style={styles.highlightActiveBadge}>“ Quote</Text>
+            <Feather name="message-square" size={14} color="#7A6B62" />
+            <Text style={styles.highlightActiveBadge}>Quote</Text>
             <TextInput
               style={styles.highlightActiveInput}
               placeholder="Memorable quote or thought..."
@@ -544,12 +548,12 @@ export default function CreateEntryScreen() {
               onPress={() => setActiveHighlightTab(null)}
               style={styles.highlightCloseBtn}
             >
-              <Text style={styles.highlightCloseText}>✓</Text>
+              <Feather name="check" size={15} color="#2E2925" />
             </TouchableOpacity>
           </View>
         )}
 
-        {/* Bottom Bar: Photo, Mood, Music, Film, Quote on left; Single Checkmark Save on right */}
+        {/* Bottom Bar: Flat Photo, Music, Film, Quote on left; Save on right */}
         <View style={styles.bottomBar}>
           <View style={styles.leftToolsRow}>
             {/* 1. Photo / Gallery */}
@@ -561,42 +565,15 @@ export default function CreateEntryScreen() {
               onPress={handlePickPhotos}
               activeOpacity={0.6}
             >
-              <Text
-                style={[
-                  styles.toolSymbol,
-                  photos.length > 0 && styles.toolSymbolActive,
-                ]}
-              >
-                🖼
-              </Text>
+              <Feather
+                name="image"
+                size={18}
+                color={photos.length > 0 ? '#2E2925' : '#6C645C'}
+              />
               {photos.length > 0 && <View style={styles.dotIndicator} />}
             </TouchableOpacity>
 
-            {/* 2. Mood Picker */}
-            <TouchableOpacity
-              style={[
-                styles.toolIconBtn,
-                Boolean(selectedMood) && styles.toolIconBtnFilled,
-              ]}
-              onPress={() => {
-                setShowCustomMoodInput(false);
-                setMoodModalVisible(true);
-              }}
-              activeOpacity={0.6}
-            >
-              <Text
-                style={[
-                  styles.toolFaceSymbol,
-                  Boolean(selectedMood) && styles.toolSymbolActive,
-                ]}
-              >
-                {DEFAULT_MOODS.find((m) => m.id === selectedMood)?.face ||
-                  (selectedMood ? '✦' : '˘◡˘')}
-              </Text>
-              {Boolean(selectedMood) && <View style={styles.dotIndicator} />}
-            </TouchableOpacity>
-
-            {/* 3. Music (♫) */}
+            {/* 2. Music */}
             <TouchableOpacity
               style={[
                 styles.toolIconBtn,
@@ -606,18 +583,15 @@ export default function CreateEntryScreen() {
               onPress={() => handleToggleHighlight('music')}
               activeOpacity={0.6}
             >
-              <Text
-                style={[
-                  styles.toolSymbol,
-                  Boolean(song) && styles.toolSymbolActive,
-                ]}
-              >
-                ♫
-              </Text>
+              <Feather
+                name="music"
+                size={17}
+                color={Boolean(song) ? '#2E2925' : '#6C645C'}
+              />
               {Boolean(song) && <View style={styles.dotIndicator} />}
             </TouchableOpacity>
 
-            {/* 4. Film / Movie (🎬) */}
+            {/* 3. Film / Movie */}
             <TouchableOpacity
               style={[
                 styles.toolIconBtn,
@@ -627,18 +601,15 @@ export default function CreateEntryScreen() {
               onPress={() => handleToggleHighlight('movie')}
               activeOpacity={0.6}
             >
-              <Text
-                style={[
-                  styles.toolSymbol,
-                  Boolean(movie) && styles.toolSymbolActive,
-                ]}
-              >
-                🎬
-              </Text>
+              <Feather
+                name="film"
+                size={17}
+                color={Boolean(movie) ? '#2E2925' : '#6C645C'}
+              />
               {Boolean(movie) && <View style={styles.dotIndicator} />}
             </TouchableOpacity>
 
-            {/* 5. Quote (“) */}
+            {/* 4. Quote */}
             <TouchableOpacity
               style={[
                 styles.toolIconBtn,
@@ -648,14 +619,11 @@ export default function CreateEntryScreen() {
               onPress={() => handleToggleHighlight('quote')}
               activeOpacity={0.6}
             >
-              <Text
-                style={[
-                  styles.toolQuoteSymbol,
-                  Boolean(quote) && styles.toolSymbolActive,
-                ]}
-              >
-                “
-              </Text>
+              <Feather
+                name="message-square"
+                size={17}
+                color={Boolean(quote) ? '#2E2925' : '#6C645C'}
+              />
               {Boolean(quote) && <View style={styles.dotIndicator} />}
             </TouchableOpacity>
           </View>
@@ -666,7 +634,7 @@ export default function CreateEntryScreen() {
             onPress={handleSave}
             activeOpacity={0.8}
           >
-            <Text style={styles.circleSaveCheck}>✓</Text>
+            <Feather name="check" size={20} color="#FAF7F0" />
           </TouchableOpacity>
         </View>
       </View>
@@ -870,7 +838,7 @@ export default function CreateEntryScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#F5F2EB',
+    backgroundColor: '#F6F2EA',
   },
   mainWrapper: {
     flex: 1,
