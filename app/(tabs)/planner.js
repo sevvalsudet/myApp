@@ -26,6 +26,8 @@ import {
   toLocalDateKey,
   shiftMonth,
   getMonthCalendarCells,
+  formatRelativeEventDate,
+  getRepeatLabel,
 } from '../../utils/dateUtils';
 import { cancelEventReminder } from '../../utils/notificationUtils';
 import EventFormModal from '../../components/EventFormModal';
@@ -139,13 +141,18 @@ export default function PlannerScreen() {
 
   const formattedSelectedDate = useMemo(() => {
     if (!selectedDateKey) return '';
+    const rel = formatRelativeEventDate(selectedDateKey);
     const [y, m, d] = selectedDateKey.split('-').map(Number);
     const dateObj = new Date(y, m - 1, d);
-    return dateObj.toLocaleDateString('en-GB', {
+    const shortStr = dateObj.toLocaleDateString('en-GB', {
       weekday: 'short',
       day: 'numeric',
       month: 'short',
     });
+    if (['Today', 'Tomorrow', 'In 2 days', 'Yesterday'].includes(rel)) {
+      return `${rel} · ${shortStr}`;
+    }
+    return shortStr;
   }, [selectedDateKey]);
 
   const handleChangeMonth = (delta) => {
@@ -286,9 +293,17 @@ export default function PlannerScreen() {
           >
             <View style={styles.eventMetaRow}>
               <Text style={styles.eventTimeText}>
-                {showDate ? `${ev.date} · ` : ''}
+                {showDate ? `${formatRelativeEventDate(ev.date)} · ` : ''}
                 {ev.time}
               </Text>
+              {ev.repeat && ev.repeat !== 'none' && (
+                <>
+                  <Feather name="repeat" size={10} color={Colors.textMuted} />
+                  <Text style={styles.nbChipText}>
+                    {getRepeatLabel(ev.repeat).toLowerCase()}
+                  </Text>
+                </>
+              )}
               {Boolean(ev.reminder) && (
                 <Feather name="bell" size={11} color={Colors.textMuted} />
               )}

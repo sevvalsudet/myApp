@@ -12,6 +12,7 @@ import {
   Share,
   Animated,
   Easing,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -23,6 +24,9 @@ import {
   deleteEntry,
 } from '../../database/db';
 import EmptyState from '../../components/EmptyState';
+import JournalArchiveGridModal from '../../components/JournalArchiveGridModal';
+import SongPreviewCard from '../../components/SongPreviewCard';
+import MoviePreviewCard from '../../components/MoviePreviewCard';
 import { parsePhotoUris } from '../../utils/fileUtils';
 import {
   toLocalDateKey,
@@ -90,7 +94,12 @@ function formatEntryMonthDay(isoString) {
  */
 export default function JournalScreen() {
   const router = useRouter();
+  const { width: screenWidth } = useWindowDimensions();
   const { notebookId: paramNotebookId } = useLocalSearchParams();
+
+  // Fit 2 full photos + 1/4 of the 3rd photo inside the right note column
+  const multiPhotoWidth = Math.floor((screenWidth - 40 - 66 - 16) / 2.25);
+  const multiPhotoHeight = Math.round(multiPhotoWidth * 1.32);
   const dateStripRef = useRef(null);
   const screenFade = useRef(new Animated.Value(1)).current;
   const screenSlide = useRef(new Animated.Value(0)).current;
@@ -343,33 +352,45 @@ export default function JournalScreen() {
       >
       {/* Top Header */}
       <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.headerLeft}
-          activeOpacity={0.7}
-          onPress={() =>
-            router.push({
-              pathname: '/(tabs)/notebooks',
-              params: { filter: 'journal' },
-            })
-          }
-        >
-          <View style={styles.notebookIconCircle}>
+        <View style={styles.headerLeft}>
+          <TouchableOpacity
+            style={styles.notebookIconCircle}
+            activeOpacity={0.7}
+            onPress={() =>
+              router.push({
+                pathname: '/(tabs)/notebooks',
+                params: { filter: 'journal' },
+              })
+            }
+          >
             <Feather name="book-open" size={18} color={JOURNAL_TEXT} />
-          </View>
-          <View>
-            <Text style={styles.notebookTitle} numberOfLines={1}>
-              {selectedNotebookId
-                ? notebooks.find(
-                    (n) => String(n.id) === String(selectedNotebookId)
-                  )?.name || 'notebook'
-                : 'all notebooks'}
-            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.notebookTitleBtn}
+            activeOpacity={0.7}
+            onPress={() => setFilterModalVisible(true)}
+          >
+            <View style={styles.notebookTitleRow}>
+              <Text style={styles.notebookTitle} numberOfLines={1}>
+                {selectedNotebookId
+                  ? notebooks.find(
+                      (n) => String(n.id) === String(selectedNotebookId)
+                    )?.name || 'notebook'
+                  : 'all notebooks'}
+              </Text>
+              <Feather
+                name="chevron-down"
+                size={15}
+                color={JOURNAL_MUTED}
+                style={{ marginTop: 2 }}
+              />
+            </View>
             <Text style={styles.notesCount}>
               {displayedEntries.length}{' '}
               {displayedEntries.length === 1 ? 'note' : 'notes'}
             </Text>
-          </View>
-        </TouchableOpacity>
+          </TouchableOpacity>
+        </View>
 
         {/* Single Clean More Options Button */}
         <TouchableOpacity
@@ -541,6 +562,10 @@ export default function JournalScreen() {
                               source={{ uri }}
                               style={[
                                 styles.photoItem,
+                                photos.length > 1 && {
+                                  width: multiPhotoWidth,
+                                  height: multiPhotoHeight,
+                                },
                                 photos.length === 1 && styles.photoItemSingle,
                               ]}
                               resizeMode="cover"
@@ -561,6 +586,25 @@ export default function JournalScreen() {
                         {entry.content}
                       </Text>
                     </TouchableOpacity>
+
+                    {/* Playable Song Preview Card (if a song was added to this note) */}
+                    {entry.songOfTheDay ? (
+                      <SongPreviewCard
+                        songLabel={entry.songOfTheDay}
+                        coverUri={entry.songCoverUri}
+                        previewUrl={entry.songPreviewUrl}
+                        style={{ marginTop: 12 }}
+                      />
+                    ) : null}
+
+                    {/* Movie / Series Poster Card (if a movie was added to this note) */}
+                    {entry.movieOfTheDay ? (
+                      <MoviePreviewCard
+                        movieLabel={entry.movieOfTheDay}
+                        coverUri={entry.movieCoverUri}
+                        style={{ marginTop: 8 }}
+                      />
+                    ) : null}
 
                     {/* Entry Actions: Share & More only */}
                     <View style={styles.entryActionsRow}>
@@ -629,110 +673,21 @@ export default function JournalScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Month / Date Picker Calendar Modal */}
-      <Modal
+      {/* Full-Screen Calendar Archive Grid View (All / Movie / Music) */}
+      <JournalArchiveGridModal
         visible={datePickerVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setDatePickerVisible(false)}
-      >
-        <TouchableOpacity
-          style={styles.filterBackdrop}
-          activeOpacity={1}
-          onPress={() => setDatePickerVisible(false)}
-        >
-          <TouchableOpacity
-            style={styles.filterSheet}
-            activeOpacity={1}
-            onPress={() => {}}
-          >
-            <View style={styles.calHeader}>
-              <TouchableOpacity
-                style={styles.calNavBtn}
-                onPress={() => {
-                  const next = shiftMonth(pickerYear, pickerMonth, -1);
-                  setPickerYear(next.year);
-                  setPickerMonth(next.monthIndex);
-                }}
-              >
-                <Feather name="chevron-left" size={18} color={JOURNAL_TEXT} />
-              </TouchableOpacity>
-
-              <Text style={styles.calTitle}>
-                {MONTH_NAMES[pickerMonth]} {pickerYear}
-              </Text>
-
-              <TouchableOpacity
-                style={styles.calNavBtn}
-                onPress={() => {
-                  const next = shiftMonth(pickerYear, pickerMonth, 1);
-                  setPickerYear(next.year);
-                  setPickerMonth(next.monthIndex);
-                }}
-              >
-                <Feather name="chevron-right" size={18} color={JOURNAL_TEXT} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.calWeekRow}>
-              {WEEKDAY_LABELS.map((w) => (
-                <Text key={w} style={styles.calWeekText}>
-                  {w.slice(0, 2)}
-                </Text>
-              ))}
-            </View>
-
-            <View style={styles.calGrid}>
-              {pickerCells.map((cell) => {
-                if (cell.type === 'empty') {
-                  return <View key={cell.key} style={styles.calCell} />;
-                }
-                const isSel = selectedDateKey === cell.dateKey;
-                const hasEntry = datesWithEntries.has(cell.dateKey);
-                return (
-                  <TouchableOpacity
-                    key={cell.key}
-                    style={[
-                      styles.calCell,
-                      isSel && styles.calCellSelected,
-                    ]}
-                    onPress={() => handlePickDateFromModal(cell.dateKey)}
-                  >
-                    <Text
-                      style={[
-                        styles.calCellText,
-                        isSel && styles.calCellTextSelected,
-                      ]}
-                    >
-                      {cell.day}
-                    </Text>
-                    <View
-                      style={[
-                        styles.calDot,
-                        hasEntry && styles.calDotActive,
-                        isSel && hasEntry && styles.calDotOnSelected,
-                      ]}
-                    />
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            <View style={styles.calFooterRow}>
-              <TouchableOpacity
-                style={styles.calClearBtn}
-                onPress={() => {
-                  setSelectedDateKey(null);
-                  setRecentDates(buildDateWindow(new Date(), 14));
-                  setDatePickerVisible(false);
-                }}
-              >
-                <Text style={styles.calClearText}>Show All Dates</Text>
-              </TouchableOpacity>
-            </View>
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
+        notebookName={
+          selectedNotebookId
+            ? notebooks.find(
+                (n) => String(n.id) === String(selectedNotebookId)
+              )?.name || 'notebook'
+            : 'all notebooks'
+        }
+        entries={entries}
+        onClose={() => setDatePickerVisible(false)}
+        onSelectDate={handlePickDateFromModal}
+        onOpenEntry={(entryId) => router.push(`/entry/${entryId}`)}
+      />
 
       {/* Notebook Filter Modal */}
       <Modal
@@ -847,11 +802,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  notebookTitleBtn: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  notebookTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
   notebookTitle: {
     fontSize: 18,
     fontWeight: '600',
     color: JOURNAL_TEXT,
     fontFamily: 'System',
+    flexShrink: 1,
   },
   notesCount: {
     fontSize: 12,

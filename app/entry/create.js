@@ -11,6 +11,7 @@ import {
   Modal,
   Keyboard,
   Image,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -18,6 +19,9 @@ import { Feather } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { createEntry, getEntryById, updateEntry, getAllNotebooks } from '../../database/db';
 import { saveImageLocally, parsePhotoUris } from '../../utils/fileUtils';
+import { searchSongs, searchMovies } from '../../utils/mediaCatalog';
+import SongPreviewCard from '../../components/SongPreviewCard';
+import MoviePreviewCard from '../../components/MoviePreviewCard';
 import { DEFAULT_MOODS } from '../../constants/moods';
 
 const MAX_PHOTOS = 5;
@@ -52,9 +56,76 @@ export default function CreateEntryScreen() {
 
   // Daily highlights states: separate Music, Movie, Quote
   const [song, setSong] = useState('');
+  const [songCoverUri, setSongCoverUri] = useState(null);
+  const [songPreviewUrl, setSongPreviewUrl] = useState(null);
+  const [songSearchResults, setSongSearchResults] = useState([]);
+  const [searchingSongs, setSearchingSongs] = useState(false);
   const [movie, setMovie] = useState('');
+  const [movieCoverUri, setMovieCoverUri] = useState(null);
+  const [movieSearchResults, setMovieSearchResults] = useState([]);
+  const [searchingMovies, setSearchingMovies] = useState(false);
   const [quote, setQuote] = useState('');
   const [activeHighlightTab, setActiveHighlightTab] = useState(null); // 'music' | 'movie' | 'quote' | null
+
+  // Debounced live TMDB movie & TV search while typing in movie tab
+  useEffect(() => {
+    if (activeHighlightTab !== 'movie') {
+      setMovieSearchResults([]);
+      setSearchingMovies(false);
+      return;
+    }
+    const q = movie.trim();
+    if (q.length < 2) {
+      setMovieSearchResults([]);
+      setSearchingMovies(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSearchingMovies(true);
+    const timer = setTimeout(async () => {
+      const results = await searchMovies(q, 6);
+      if (!cancelled) {
+        setMovieSearchResults(results);
+        setSearchingMovies(false);
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [movie, activeHighlightTab]);
+
+  // Debounced live iTunes song search while typing in music tab
+  useEffect(() => {
+    if (activeHighlightTab !== 'music') {
+      setSongSearchResults([]);
+      setSearchingSongs(false);
+      return;
+    }
+    const q = song.trim();
+    if (q.length < 2) {
+      setSongSearchResults([]);
+      setSearchingSongs(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSearchingSongs(true);
+    const timer = setTimeout(async () => {
+      const results = await searchSongs(q, 6);
+      if (!cancelled) {
+        setSongSearchResults(results);
+        setSearchingSongs(false);
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [song, activeHighlightTab]);
 
   // Modals
   const [notebookModalVisible, setNotebookModalVisible] = useState(false);
@@ -119,7 +190,10 @@ export default function CreateEntryScreen() {
           }
 
           setSong(existingEntry.songOfTheDay || '');
+          setSongCoverUri(existingEntry.songCoverUri || null);
+          setSongPreviewUrl(existingEntry.songPreviewUrl || null);
           setMovie(existingEntry.movieOfTheDay || '');
+          setMovieCoverUri(existingEntry.movieCoverUri || null);
           setQuote(existingEntry.quote || '');
 
           if (existingEntry.createdAt) {
@@ -252,11 +326,14 @@ export default function CreateEntryScreen() {
         updateEntry(id, {
           title: trimmedTitle || '',
           content: trimmedContent || '(No content written)',
-          mood: selectedMood,
+          mood: null,
           notebookId: selectedNotebook,
           photoUri: serializedPhotoUri,
           songOfTheDay: song.trim() || null,
+          songCoverUri: song.trim() ? songCoverUri : null,
+          songPreviewUrl: song.trim() ? songPreviewUrl : null,
           movieOfTheDay: movie.trim() || null,
+          movieCoverUri: movie.trim() ? movieCoverUri : null,
           quote: quote.trim() || null,
         });
         router.back();
@@ -282,11 +359,14 @@ export default function CreateEntryScreen() {
           title: trimmedTitle || '',
           content: trimmedContent || '(No content written)',
           createdAt: targetCreatedAt,
-          mood: selectedMood,
+          mood: null,
           notebookId: selectedNotebook,
           photoUri: serializedPhotoUri,
           songOfTheDay: song.trim() || null,
+          songCoverUri: song.trim() ? songCoverUri : null,
+          songPreviewUrl: song.trim() ? songPreviewUrl : null,
           movieOfTheDay: movie.trim() || null,
+          movieCoverUri: movie.trim() ? movieCoverUri : null,
           quote: quote.trim() || null,
         });
         if (calendarDate) {
@@ -475,6 +555,34 @@ export default function CreateEntryScreen() {
               </ScrollView>
             )}
 
+            {/* Selected Song Preview Card inside note */}
+            {Boolean(song.trim()) && activeHighlightTab !== 'music' && (
+              <SongPreviewCard
+                songLabel={song}
+                coverUri={songCoverUri}
+                previewUrl={songPreviewUrl}
+                onRemove={() => {
+                  setSong('');
+                  setSongCoverUri(null);
+                  setSongPreviewUrl(null);
+                }}
+                style={{ marginBottom: 14 }}
+              />
+            )}
+
+            {/* Selected Movie Preview Card inside note */}
+            {Boolean(movie.trim()) && activeHighlightTab !== 'movie' && (
+              <MoviePreviewCard
+                movieLabel={movie}
+                coverUri={movieCoverUri}
+                onRemove={() => {
+                  setMovie('');
+                  setMovieCoverUri(null);
+                }}
+                style={{ marginBottom: 14 }}
+              />
+            )}
+
             {/* Main Long Text Area */}
             <TextInput
               style={styles.mainTextArea}
@@ -491,44 +599,205 @@ export default function CreateEntryScreen() {
 
         {/* Active Highlight Quick Input Strip */}
         {activeHighlightTab === 'music' && (
-          <View style={styles.highlightActiveStrip}>
-            <Feather name="music" size={14} color="#7A6B62" />
-            <Text style={styles.highlightActiveBadge}>Song</Text>
-            <TextInput
-              style={styles.highlightActiveInput}
-              placeholder="Song of the day / artist..."
-              placeholderTextColor="#A8A398"
-              value={song}
-              onChangeText={setSong}
-              autoFocus
-            />
-            <TouchableOpacity
-              onPress={() => setActiveHighlightTab(null)}
-              style={styles.highlightCloseBtn}
-            >
-              <Feather name="check" size={15} color="#2E2925" />
-            </TouchableOpacity>
+          <View style={styles.musicPickerContainer}>
+            {/* Live iTunes Song Search Results */}
+            {(searchingSongs || songSearchResults.length > 0) && (
+              <View style={styles.songResultsBox}>
+                {searchingSongs ? (
+                  <View style={styles.songSearchingRow}>
+                    <ActivityIndicator size="small" color="#73685E" />
+                    <Text style={styles.songSearchingText}>Searching songs...</Text>
+                  </View>
+                ) : (
+                  <ScrollView
+                    style={styles.songResultsScroll}
+                    keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator={false}
+                  >
+                    {songSearchResults.map((item) => (
+                      <TouchableOpacity
+                        key={item.id}
+                        style={styles.songResultItem}
+                        activeOpacity={0.75}
+                        onPress={() => {
+                          setSong(item.label);
+                          setSongCoverUri(item.coverUri);
+                          setSongPreviewUrl(item.previewUrl || null);
+                          setSongSearchResults([]);
+                          setActiveHighlightTab(null);
+                        }}
+                      >
+                        {item.coverUri ? (
+                          <Image
+                            source={{ uri: item.coverUri }}
+                            style={styles.songResultCover}
+                            resizeMode="cover"
+                          />
+                        ) : (
+                          <View style={styles.songResultCoverPlaceholder}>
+                            <Feather name="music" size={14} color="#8A8077" />
+                          </View>
+                        )}
+                        <View style={styles.songResultInfo}>
+                          <Text style={styles.songResultTitle} numberOfLines={1}>
+                            {item.title}
+                          </Text>
+                          <Text style={styles.songResultArtist} numberOfLines={1}>
+                            {item.artist}
+                          </Text>
+                        </View>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                )}
+              </View>
+            )}
+
+            <View style={styles.highlightActiveStrip}>
+              {songCoverUri ? (
+                <Image
+                  source={{ uri: songCoverUri }}
+                  style={styles.selectedSongThumb}
+                  resizeMode="cover"
+                />
+              ) : (
+                <Feather name="music" size={14} color="#7A6B62" />
+              )}
+              <TextInput
+                style={styles.highlightActiveInput}
+                placeholder="Search song or artist..."
+                placeholderTextColor="#A8A398"
+                value={song}
+                onChangeText={(text) => {
+                  setSong(text);
+                  if (!text.trim()) {
+                    setSongCoverUri(null);
+                    setSongPreviewUrl(null);
+                  }
+                }}
+                autoFocus
+              />
+              {song.length > 0 && (
+                <TouchableOpacity
+                  onPress={() => {
+                    setSong('');
+                    setSongCoverUri(null);
+                    setSongPreviewUrl(null);
+                    setSongSearchResults([]);
+                  }}
+                  style={styles.highlightCloseBtn}
+                >
+                  <Feather name="x" size={14} color="#8A8077" />
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                onPress={() => setActiveHighlightTab(null)}
+                style={styles.highlightCloseBtn}
+              >
+                <Feather name="check" size={15} color="#2E2925" />
+              </TouchableOpacity>
+            </View>
           </View>
         )}
 
         {activeHighlightTab === 'movie' && (
-          <View style={styles.highlightActiveStrip}>
-            <Feather name="film" size={14} color="#7A6B62" />
-            <Text style={styles.highlightActiveBadge}>Movie</Text>
-            <TextInput
-              style={styles.highlightActiveInput}
-              placeholder="Movie or show of the day..."
-              placeholderTextColor="#A8A398"
-              value={movie}
-              onChangeText={setMovie}
-              autoFocus
-            />
-            <TouchableOpacity
-              onPress={() => setActiveHighlightTab(null)}
-              style={styles.highlightCloseBtn}
-            >
-              <Feather name="check" size={15} color="#2E2925" />
-            </TouchableOpacity>
+          <View style={styles.musicPickerContainer}>
+            {/* Live TMDB Movie & Series Search Results */}
+            {(searchingMovies || movieSearchResults.length > 0) && (
+              <View style={styles.songResultsBox}>
+                {searchingMovies ? (
+                  <View style={styles.songSearchingRow}>
+                    <ActivityIndicator size="small" color="#73685E" />
+                    <Text style={styles.songSearchingText}>
+                      Searching movies & series...
+                    </Text>
+                  </View>
+                ) : (
+                  <ScrollView
+                    style={styles.songResultsScroll}
+                    keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator={false}
+                  >
+                    {movieSearchResults.map((item) => (
+                      <TouchableOpacity
+                        key={item.id}
+                        style={styles.songResultItem}
+                        activeOpacity={0.75}
+                        onPress={() => {
+                          setMovie(item.label);
+                          setMovieCoverUri(item.coverUri);
+                          setMovieSearchResults([]);
+                          setActiveHighlightTab(null);
+                        }}
+                      >
+                        {item.coverUri ? (
+                          <Image
+                            source={{ uri: item.coverUri }}
+                            style={styles.movieResultPoster}
+                            resizeMode="cover"
+                          />
+                        ) : (
+                          <View style={styles.movieResultPosterPlaceholder}>
+                            <Feather name="film" size={14} color="#8A8077" />
+                          </View>
+                        )}
+                        <View style={styles.songResultInfo}>
+                          <Text style={styles.songResultTitle} numberOfLines={1}>
+                            {item.title}
+                          </Text>
+                          <Text style={styles.songResultArtist} numberOfLines={1}>
+                            {[item.year, item.mediaType]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </Text>
+                        </View>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                )}
+              </View>
+            )}
+
+            <View style={styles.highlightActiveStrip}>
+              {movieCoverUri ? (
+                <Image
+                  source={{ uri: movieCoverUri }}
+                  style={styles.selectedMovieThumb}
+                  resizeMode="cover"
+                />
+              ) : (
+                <Feather name="film" size={14} color="#7A6B62" />
+              )}
+              <TextInput
+                style={styles.highlightActiveInput}
+                placeholder="Search movie or series..."
+                placeholderTextColor="#A8A398"
+                value={movie}
+                onChangeText={(text) => {
+                  setMovie(text);
+                  if (!text.trim()) setMovieCoverUri(null);
+                }}
+                autoFocus
+              />
+              {movie.length > 0 && (
+                <TouchableOpacity
+                  onPress={() => {
+                    setMovie('');
+                    setMovieCoverUri(null);
+                    setMovieSearchResults([]);
+                  }}
+                  style={styles.highlightCloseBtn}
+                >
+                  <Feather name="x" size={14} color="#8A8077" />
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                onPress={() => setActiveHighlightTab(null)}
+                style={styles.highlightCloseBtn}
+              >
+                <Feather name="check" size={15} color="#2E2925" />
+              </TouchableOpacity>
+            </View>
           </View>
         )}
 
@@ -1326,5 +1595,97 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFFFFF',
     fontFamily: 'System',
+  },
+  // Live Music Search UI (matches Journal cream aesthetic)
+  musicPickerContainer: {
+    marginBottom: 4,
+  },
+  songResultsBox: {
+    backgroundColor: '#FAF7F1',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E6E0D6',
+    marginBottom: 8,
+    maxHeight: 200,
+    overflow: 'hidden',
+  },
+  songSearchingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+  },
+  songSearchingText: {
+    fontSize: 12,
+    color: '#8A8077',
+    fontFamily: 'System',
+  },
+  songResultsScroll: {
+    maxHeight: 200,
+  },
+  songResultItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#EFEAE0',
+    gap: 10,
+  },
+  songResultCover: {
+    width: 38,
+    height: 38,
+    borderRadius: 6,
+    backgroundColor: '#EAE4D8',
+  },
+  songResultCoverPlaceholder: {
+    width: 38,
+    height: 38,
+    borderRadius: 6,
+    backgroundColor: '#EAE4D8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  songResultInfo: {
+    flex: 1,
+  },
+  songResultTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#2C2724',
+    fontFamily: 'System',
+  },
+  songResultArtist: {
+    fontSize: 11,
+    color: '#8A8077',
+    fontFamily: 'System',
+    marginTop: 1,
+  },
+  selectedSongThumb: {
+    width: 24,
+    height: 24,
+    borderRadius: 5,
+    backgroundColor: '#EAE4D8',
+  },
+  movieResultPoster: {
+    width: 30,
+    height: 45,
+    borderRadius: 5,
+    backgroundColor: '#EAE4D8',
+  },
+  movieResultPosterPlaceholder: {
+    width: 30,
+    height: 45,
+    borderRadius: 5,
+    backgroundColor: '#EAE4D8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  selectedMovieThumb: {
+    width: 20,
+    height: 30,
+    borderRadius: 4,
+    backgroundColor: '#EAE4D8',
   },
 });

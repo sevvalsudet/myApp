@@ -1,0 +1,597 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Modal,
+  ScrollView,
+  TouchableOpacity,
+  Image,
+  Alert,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Feather } from '@expo/vector-icons';
+import { parsePhotoUris } from '../utils/fileUtils';
+import {
+  MONTH_NAMES,
+  toLocalDateKey,
+  getMonthCalendarCells,
+} from '../utils/dateUtils';
+import {
+  resolveMovieCover,
+  resolveSongCover,
+  getSampleArchiveMap,
+} from '../utils/mediaCatalog';
+
+const JOURNAL_BG = '#F6F2EA';
+const JOURNAL_SURFACE = '#FAF7F1';
+const JOURNAL_TEXT = '#2C2724';
+const JOURNAL_MUTED = '#8A8077';
+const JOURNAL_TAUPE = '#73685E';
+const SINGLE_LETTER_DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+/**
+ * Full-Screen Journal Calendar Archive Grid View
+ * Reference-inspired vertical multi-month calendar grid scoped to the active notebook.
+ * Supports filtering by:
+ * - all (photo thumbnail if present, otherwise clean text-lines icon tile)
+ * - movie (only days with movies + movie poster cover)
+ * - music (only days with songs + album cover)
+ */
+export default function JournalArchiveGridModal({
+  visible,
+  notebookName = 'all notebooks',
+  entries = [],
+  onClose,
+  onSelectDate,
+  onOpenEntry,
+}) {
+  const today = useMemo(() => new Date(), []);
+  const [archiveFilter, setArchiveFilter] = useState('all'); // 'all' | 'movie' | 'music'
+
+  // Reset filter to 'all' whenever opened fresh
+  useEffect(() => {
+    if (visible) {
+      setArchiveFilter('all');
+    }
+  }, [visible]);
+
+  // Build 6 months going backwards from current month (e.g., Dec, Nov, Oct...)
+  const monthsList = useMemo(() => {
+    const list = [];
+    for (let offset = 0; offset < 6; offset += 1) {
+      const d = new Date(today.getFullYear(), today.getMonth() - offset, 1);
+      list.push({
+        year: d.getFullYear(),
+        monthIndex: d.getMonth(),
+        label: MONTH_NAMES[d.getMonth()],
+        key: `${d.getFullYear()}-${d.getMonth()}`,
+      });
+    }
+    return list;
+  }, [today]);
+
+  // Group real notebook entries by YYYY-MM-DD
+  const entriesByDate = useMemo(() => {
+    const map = {};
+    for (const entry of entries) {
+      const key = toLocalDateKey(entry.createdAt);
+      if (!key) continue;
+      if (!map[key]) map[key] = [];
+      map[key].push(entry);
+    }
+    return map;
+  }, [entries]);
+
+  // Build visual tile map for the active filter ('all' | 'movie' | 'music')
+  const { tileByDate, usingSamples } = useMemo(() => {
+    const result = {};
+
+    if (archiveFilter === 'all') {
+      for (const [dateKey, dayEntries] of Object.entries(entriesByDate)) {
+        let firstPhoto = null;
+        for (const e of dayEntries) {
+          const photos = parsePhotoUris(e.photoUri);
+          if (photos.length > 0) {
+            firstPhoto = photos[0];
+            break;
+          }
+        }
+        result[dateKey] = {
+          kind: firstPhoto ? 'photo' : 'text',
+          coverUri: firstPhoto,
+          entry: dayEntries[0],
+        };
+      }
+      return { tileByDate: result, usingSamples: false };
+    }
+
+    if (archiveFilter === 'movie') {
+      for (const [dateKey, dayEntries] of Object.entries(entriesByDate)) {
+        const match = dayEntries.find(
+          (e) => e.movieOfTheDay && e.movieOfTheDay.trim() !== ''
+        );
+        if (match) {
+          result[dateKey] = {
+            kind: 'movie',
+            title: match.movieOfTheDay,
+            coverUri: resolveMovieCover(match.movieOfTheDay, match.movieCoverUri),
+            entry: match,
+          };
+        }
+      }
+      if (Object.keys(result).length === 0) {
+        return {
+          tileByDate: getSampleArchiveMap('movie', today),
+          usingSamples: true,
+        };
+      }
+      return { tileByDate: result, usingSamples: false };
+    }
+
+    // archiveFilter === 'music'
+    for (const [dateKey, dayEntries] of Object.entries(entriesByDate)) {
+      const match = dayEntries.find(
+        (e) => e.songOfTheDay && e.songOfTheDay.trim() !== ''
+      );
+      if (match) {
+        result[dateKey] = {
+          kind: 'music',
+          title: match.songOfTheDay,
+          coverUri: resolveSongCover(match.songOfTheDay, match.songCoverUri),
+          entry: match,
+        };
+      }
+    }
+    if (Object.keys(result).length === 0) {
+      return {
+        tileByDate: getSampleArchiveMap('music', today),
+        usingSamples: true,
+      };
+    }
+    return { tileByDate: result, usingSamples: false };
+  }, [archiveFilter, entriesByDate, today]);
+
+  const handleCellPress = (cell, tile) => {
+    if (tile?.isSample) {
+      Alert.alert(
+        tile.title,
+        `Sample ${archiveFilter} preview. Add a ${archiveFilter} inside any note to populate your archive.`
+      );
+      return;
+    }
+
+    if (tile?.entry && (archiveFilter === 'movie' || archiveFilter === 'music')) {
+      onClose();
+      if (onOpenEntry) onOpenEntry(tile.entry.id);
+      return;
+    }
+
+    if (onSelectDate) {
+      onSelectDate(cell.dateKey);
+    }
+    onClose();
+  };
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="fullScreen"
+      onRequestClose={onClose}
+    >
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+        {/* Top Bar: Selected Notebook Name + Circular Close Button */}
+        <View style={styles.header}>
+          <Text style={styles.notebookName} numberOfLines={1}>
+            {notebookName}
+          </Text>
+          <TouchableOpacity
+            style={styles.closeBtn}
+            onPress={onClose}
+            activeOpacity={0.7}
+          >
+            <Feather name="x" size={19} color={JOURNAL_TEXT} />
+          </TouchableOpacity>
+        </View>
+
+        {/* Archive Type Filter Pills (All / Movie / Music) */}
+        <View style={styles.filterRow}>
+          {[
+            { id: 'all', label: 'all', icon: 'grid' },
+            { id: 'movie', label: 'movie', icon: 'film' },
+            { id: 'music', label: 'music', icon: 'music' },
+          ].map((tab) => {
+            const active = archiveFilter === tab.id;
+            return (
+              <TouchableOpacity
+                key={tab.id}
+                style={[styles.filterPill, active && styles.filterPillActive]}
+                onPress={() => setArchiveFilter(tab.id)}
+                activeOpacity={0.75}
+              >
+                <Feather
+                  name={tab.icon}
+                  size={13}
+                  color={active ? '#FAF7F0' : JOURNAL_MUTED}
+                />
+                <Text
+                  style={[
+                    styles.filterPillText,
+                    active && styles.filterPillTextActive,
+                  ]}
+                >
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+
+          {usingSamples && (
+            <View style={styles.sampleTag}>
+              <Text style={styles.sampleTagText}>sample preview</Text>
+            </View>
+          )}
+        </View>
+
+        {/* Sticky Weekday Header (only in calendar 'all' view) */}
+        {archiveFilter === 'all' && (
+          <View style={styles.weekdayHeader}>
+            {SINGLE_LETTER_DAYS.map((letter, idx) => (
+              <View key={`wk-${idx}`} style={styles.weekdayCell}>
+                <Text style={styles.weekdayLetter}>{letter}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {/* Scrollable Archive Content */}
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {archiveFilter === 'all' ? (
+            monthsList.map((m) => {
+              const cells = getMonthCalendarCells(m.year, m.monthIndex, today);
+              const monthPrefix = `${m.year}-${String(m.monthIndex + 1).padStart(
+                2,
+                '0'
+              )}`;
+              const activeDayCount = Object.keys(tileByDate).filter((k) =>
+                k.startsWith(monthPrefix)
+              ).length;
+
+              return (
+                <View key={m.key} style={styles.monthSection}>
+                  <View style={styles.monthTitleRow}>
+                    <Text style={styles.monthHeading}>{m.label}</Text>
+                    <Text style={styles.monthDayCount}>
+                      {activeDayCount === 0
+                        ? ''
+                        : `${activeDayCount} ${
+                            activeDayCount === 1 ? 'day' : 'days'
+                          }`}
+                    </Text>
+                  </View>
+
+                  <View style={styles.grid}>
+                    {cells.map((cell) => {
+                      if (cell.type === 'empty') {
+                        return <View key={cell.key} style={styles.cellSlot} />;
+                      }
+
+                      const tile = tileByDate[cell.dateKey];
+                      const hasCover = Boolean(tile?.coverUri);
+                      const isTextOnly = tile?.kind === 'text';
+
+                      return (
+                        <View key={cell.key} style={styles.cellSlot}>
+                          <TouchableOpacity
+                            style={[
+                              styles.dayTile,
+                              cell.isToday && !tile && styles.todayDashedCircle,
+                              isTextOnly && styles.textOnlyTile,
+                            ]}
+                            activeOpacity={0.75}
+                            onPress={() => handleCellPress(cell, tile)}
+                          >
+                            {hasCover ? (
+                              <Image
+                                source={{ uri: tile.coverUri }}
+                                style={styles.coverImage}
+                                resizeMode="cover"
+                              />
+                            ) : isTextOnly ? (
+                              <Feather
+                                name="align-left"
+                                size={17}
+                                color="#6F675E"
+                              />
+                            ) : (
+                              <Text
+                                style={[
+                                  styles.dayNumText,
+                                  cell.isToday && styles.todayNumText,
+                                ]}
+                              >
+                                {cell.day}
+                              </Text>
+                            )}
+                          </TouchableOpacity>
+                        </View>
+                      );
+                    })}
+                  </View>
+                </View>
+              );
+            })
+          ) : (
+            /* Large Movie Poster (2:3) & Music Album (1:1) Archive Grid grouped by month */
+            monthsList.map((m) => {
+              const monthPrefix = `${m.year}-${String(m.monthIndex + 1).padStart(
+                2,
+                '0'
+              )}`;
+              const monthItems = Object.entries(tileByDate)
+                .filter(([dateKey]) => dateKey.startsWith(monthPrefix))
+                .sort(([a], [b]) => b.localeCompare(a));
+
+              if (monthItems.length === 0) return null;
+
+              const isMovie = archiveFilter === 'movie';
+              const noun = isMovie
+                ? monthItems.length === 1
+                  ? 'movie'
+                  : 'movies'
+                : monthItems.length === 1
+                ? 'song'
+                : 'songs';
+
+              return (
+                <View key={m.key} style={styles.monthSection}>
+                  <View style={styles.monthTitleRow}>
+                    <Text style={styles.monthHeading}>{m.label}</Text>
+                    <Text style={styles.monthDayCount}>
+                      {monthItems.length} {noun}
+                    </Text>
+                  </View>
+
+                  <View style={styles.mediaGrid}>
+                    {monthItems.map(([dateKey, tile]) => {
+                      const dayNum = Number(dateKey.split('-')[2]);
+                      const shortLabel = `${m.label.slice(0, 3).toLowerCase()} ${dayNum}`;
+                      return (
+                        <TouchableOpacity
+                          key={dateKey}
+                          style={styles.mediaCard}
+                          activeOpacity={0.82}
+                          onPress={() => handleCellPress({ dateKey }, tile)}
+                        >
+                          <Image
+                            source={{ uri: tile.coverUri }}
+                            style={
+                              isMovie
+                                ? styles.moviePosterImage
+                                : styles.musicAlbumImage
+                            }
+                            resizeMode="cover"
+                          />
+                          <Text style={styles.mediaTitle} numberOfLines={1}>
+                            {tile.title}
+                          </Text>
+                          <Text style={styles.mediaDate}>{shortLabel}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              );
+            })
+          )}
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+const TILE_SIZE = 44;
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: JOURNAL_BG,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 12,
+  },
+  notebookName: {
+    fontSize: 19,
+    fontWeight: '600',
+    color: JOURNAL_TEXT,
+    fontFamily: 'System',
+    flex: 1,
+    marginRight: 12,
+  },
+  closeBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: JOURNAL_SURFACE,
+    borderWidth: 1,
+    borderColor: '#EAE4DA',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingBottom: 12,
+    gap: 8,
+  },
+  filterPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 16,
+    backgroundColor: JOURNAL_SURFACE,
+    borderWidth: 1,
+    borderColor: '#EAE4DA',
+  },
+  filterPillActive: {
+    backgroundColor: JOURNAL_TAUPE,
+    borderColor: JOURNAL_TAUPE,
+  },
+  filterPillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: JOURNAL_MUTED,
+    fontFamily: 'System',
+  },
+  filterPillTextActive: {
+    color: '#FAF7F0',
+  },
+  sampleTag: {
+    marginLeft: 'auto',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: '#EDE6D8',
+  },
+  sampleTagText: {
+    fontSize: 10,
+    color: JOURNAL_MUTED,
+    fontFamily: 'System',
+    fontWeight: '600',
+  },
+  weekdayHeader: {
+    flexDirection: 'row',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#EAE4DA',
+  },
+  weekdayCell: {
+    width: '14.2857%',
+    alignItems: 'center',
+  },
+  weekdayLetter: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: JOURNAL_MUTED,
+    fontFamily: 'System',
+  },
+  scrollContent: {
+    paddingHorizontal: 14,
+    paddingTop: 22,
+    paddingBottom: 48,
+  },
+  monthSection: {
+    marginBottom: 34,
+  },
+  monthTitleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    paddingHorizontal: 8,
+    marginBottom: 16,
+  },
+  monthHeading: {
+    fontSize: 22,
+    fontWeight: '600',
+    color: JOURNAL_TEXT,
+    fontFamily: 'System',
+    letterSpacing: -0.3,
+  },
+  monthDayCount: {
+    fontSize: 13,
+    color: JOURNAL_MUTED,
+    fontFamily: 'System',
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  cellSlot: {
+    width: '14.2857%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 6,
+  },
+  dayTile: {
+    width: TILE_SIZE,
+    height: TILE_SIZE,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  todayDashedCircle: {
+    borderRadius: TILE_SIZE / 2,
+    borderWidth: 1.4,
+    borderStyle: 'dashed',
+    borderColor: '#8F867D',
+  },
+  textOnlyTile: {
+    backgroundColor: '#E9E3D8',
+  },
+  coverImage: {
+    width: TILE_SIZE,
+    height: TILE_SIZE,
+    borderRadius: 11,
+    backgroundColor: '#E9E3D8',
+  },
+  dayNumText: {
+    fontSize: 14,
+    color: '#A79F96',
+    fontFamily: 'System',
+    fontWeight: '500',
+  },
+  todayNumText: {
+    color: JOURNAL_TEXT,
+    fontWeight: '600',
+  },
+  // Large Media Archive Grid (Movie 2:3 Posters & Music 1:1 Albums)
+  mediaGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: 6,
+    gap: 12,
+  },
+  mediaCard: {
+    width: '30.5%',
+    marginBottom: 8,
+  },
+  moviePosterImage: {
+    width: '100%',
+    aspectRatio: 2 / 3,
+    borderRadius: 10,
+    backgroundColor: '#E9E3D8',
+  },
+  musicAlbumImage: {
+    width: '100%',
+    aspectRatio: 1,
+    borderRadius: 10,
+    backgroundColor: '#E9E3D8',
+  },
+  mediaTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: JOURNAL_TEXT,
+    fontFamily: 'System',
+    marginTop: 6,
+  },
+  mediaDate: {
+    fontSize: 11,
+    color: JOURNAL_MUTED,
+    fontFamily: 'System',
+    marginTop: 1,
+  },
+});

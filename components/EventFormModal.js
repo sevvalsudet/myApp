@@ -17,9 +17,11 @@ import { createEvent, updateEvent, getAllNotebooks } from '../database/db';
 import {
   MONTH_NAMES,
   WEEKDAY_LABELS,
+  REPEAT_OPTIONS,
   toLocalDateKey,
   shiftMonth,
   getMonthCalendarCells,
+  formatRelativeEventDate,
 } from '../utils/dateUtils';
 import {
   scheduleEventReminder,
@@ -49,6 +51,7 @@ export default function EventFormModal({
   const [description, setDescription] = useState('');
   const [date, setDate] = useState(todayKey);
   const [time, setTime] = useState('09:00');
+  const [repeat, setRepeat] = useState('none');
   const [reminder, setReminder] = useState(false);
   const [plannerNotebooks, setPlannerNotebooks] = useState([]);
   const [selectedNotebookId, setSelectedNotebookId] = useState(null);
@@ -80,6 +83,7 @@ export default function EventFormModal({
       setDescription(initialEvent.description || '');
       setDate(initialEvent.date || todayKey);
       setTime(initialEvent.time || '09:00');
+      setRepeat(initialEvent.repeat || 'none');
       setReminder(Boolean(initialEvent.reminder));
       setSelectedNotebookId(
         initialEvent.notebookId
@@ -93,6 +97,7 @@ export default function EventFormModal({
       setDescription('');
       setDate(defaultDate || todayKey);
       setTime('09:00');
+      setRepeat('none');
       setReminder(false);
       setSelectedNotebookId(
         defaultNotebookId
@@ -118,6 +123,15 @@ export default function EventFormModal({
     if (!date) return 'Select date';
     const [y, m, d] = date.split('-').map(Number);
     if (!y || !m || !d) return date;
+    const rel = formatRelativeEventDate(date);
+    const full = new Date(y, m - 1, d).toLocaleDateString('en-GB', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    });
+    if (['Today', 'Tomorrow', 'In 2 days', 'Yesterday'].includes(rel)) {
+      return `${rel} · ${full}`;
+    }
     return new Date(y, m - 1, d).toLocaleDateString('en-GB', {
       weekday: 'short',
       day: 'numeric',
@@ -167,6 +181,7 @@ export default function EventFormModal({
         description: description.trim(),
         date,
         time,
+        repeat,
         reminder: reminder ? 1 : 0,
         notificationId: newNotificationId,
         isCompleted: initialEvent ? initialEvent.isCompleted : 0,
@@ -412,6 +427,38 @@ export default function EventFormModal({
                   </View>
                 </View>
               )}
+
+              {/* Repeat (Yinele) Selection */}
+              <Text style={styles.fieldLabel}>repeat</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.notebookRow}
+              >
+                {REPEAT_OPTIONS.map((opt) => {
+                  const isSel = repeat === opt.id;
+                  return (
+                    <TouchableOpacity
+                      key={opt.id}
+                      style={[
+                        styles.notebookChip,
+                        isSel && styles.notebookChipSelected,
+                      ]}
+                      onPress={() => setRepeat(opt.id)}
+                      activeOpacity={0.75}
+                    >
+                      <Text
+                        style={[
+                          styles.notebookChipText,
+                          isSel && styles.notebookChipTextSelected,
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
 
               {/* Planner Notebook Selection */}
               {plannerNotebooks.length > 0 && (

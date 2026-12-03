@@ -129,3 +129,99 @@ export function groupEntriesByDate(entries = []) {
   }
   return map;
 }
+
+/**
+ * Repeat options matching iPhone Reminders style routines.
+ */
+export const REPEAT_OPTIONS = [
+  { id: 'none', label: 'Never' },
+  { id: 'daily', label: 'Daily' },
+  { id: 'weekdays', label: 'Weekdays' },
+  { id: 'weekly', label: 'Weekly' },
+  { id: 'monthly', label: 'Monthly' },
+];
+
+export function getRepeatLabel(repeatId) {
+  const found = REPEAT_OPTIONS.find((opt) => opt.id === repeatId);
+  return found ? found.label : 'Never';
+}
+
+/**
+ * Parse a YYYY-MM-DD key into a local midnight Date object.
+ */
+function parseDateKeyLocal(dateKey) {
+  if (!dateKey || typeof dateKey !== 'string') return null;
+  const parts = dateKey.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return null;
+  return new Date(parts[0], parts[1] - 1, parts[2]);
+}
+
+/**
+ * Format an event's YYYY-MM-DD date using human-friendly relative words
+ * ("Today", "Tomorrow", "In 2 days", "Yesterday") when nearby,
+ * or a clean short date ("8 Dec" / "8 Jan 2027") otherwise.
+ * @param {string} dateKey - YYYY-MM-DD
+ * @param {Date} [referenceDate] - defaults to now
+ * @returns {string}
+ */
+export function formatRelativeEventDate(dateKey, referenceDate = new Date()) {
+  const target = parseDateKeyLocal(dateKey);
+  if (!target) return dateKey || '';
+
+  const refMidnight = new Date(
+    referenceDate.getFullYear(),
+    referenceDate.getMonth(),
+    referenceDate.getDate()
+  );
+  const diffDays = Math.round((target.getTime() - refMidnight.getTime()) / 86400000);
+
+  if (diffDays === 0) return 'Today';
+  if (diffDays === 1) return 'Tomorrow';
+  if (diffDays === 2) return 'In 2 days';
+  if (diffDays === -1) return 'Yesterday';
+
+  const sameYear = target.getFullYear() === refMidnight.getFullYear();
+  return target.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  });
+}
+
+/**
+ * Compute the next YYYY-MM-DD date key for a repeating event.
+ * @param {string} dateKey - YYYY-MM-DD
+ * @param {'none'|'daily'|'weekdays'|'weekly'|'monthly'} repeat
+ * @returns {string|null}
+ */
+export function computeNextRepeatDate(dateKey, repeat) {
+  if (!repeat || repeat === 'none') return null;
+  const base = parseDateKeyLocal(dateKey);
+  if (!base) return null;
+
+  const next = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+
+  if (repeat === 'daily') {
+    next.setDate(next.getDate() + 1);
+  } else if (repeat === 'weekdays') {
+    // Advance at least 1 day, skipping Saturday (6) and Sunday (0)
+    next.setDate(next.getDate() + 1);
+    while (next.getDay() === 0 || next.getDay() === 6) {
+      next.setDate(next.getDate() + 1);
+    }
+  } else if (repeat === 'weekly') {
+    next.setDate(next.getDate() + 7);
+  } else if (repeat === 'monthly') {
+    const targetYear = next.getFullYear();
+    const targetMonth = next.getMonth() + 1;
+    const origDay = next.getDate();
+    // Clamp day to last day of target month (e.g. Jan 31 -> Feb 28/29)
+    const lastDayOfTargetMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+    const clampedDay = Math.min(origDay, lastDayOfTargetMonth);
+    return toLocalDateKey(new Date(targetYear, targetMonth, clampedDay));
+  } else {
+    return null;
+  }
+
+  return toLocalDateKey(next);
+}

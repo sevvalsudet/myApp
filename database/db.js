@@ -1,4 +1,5 @@
 import * as SQLite from 'expo-sqlite';
+import { computeNextRepeatDate } from '../utils/dateUtils';
 
 /**
  * SQLite Local Database Connection
@@ -65,7 +66,10 @@ export function initDatabase() {
       'notebookId TEXT',
       'photoUri TEXT',
       'songOfTheDay TEXT',
+      'songCoverUri TEXT',
+      'songPreviewUrl TEXT',
       'movieOfTheDay TEXT',
+      'movieCoverUri TEXT',
       'quote TEXT',
     ];
     entryColsToAdd.forEach((colDef) => {
@@ -89,6 +93,7 @@ export function initDatabase() {
         notificationId TEXT,
         isCompleted INTEGER NOT NULL DEFAULT 0,
         notebookId TEXT,
+        repeat TEXT NOT NULL DEFAULT 'none',
         createdAt TEXT NOT NULL
       );
     `);
@@ -100,6 +105,9 @@ export function initDatabase() {
     }
     if (!existingEventCols.includes('notebookId')) {
       try { db.execSync('ALTER TABLE events ADD COLUMN notebookId TEXT;'); } catch (_) {}
+    }
+    if (!existingEventCols.includes('repeat')) {
+      try { db.execSync("ALTER TABLE events ADD COLUMN repeat TEXT NOT NULL DEFAULT 'none';"); } catch (_) {}
     }
 
     // ── Seed default notebooks if none exist ─────────────────────
@@ -301,7 +309,10 @@ export function createEntry({
   notebookId = null,
   photoUri = null,
   songOfTheDay = null,
+  songCoverUri = null,
+  songPreviewUrl = null,
   movieOfTheDay = null,
+  movieCoverUri = null,
   quote = null,
 }) {
   try {
@@ -317,8 +328,8 @@ export function createEntry({
     }
 
     const result = db.runSync(
-      `INSERT INTO entries (title, content, createdAt, mood, notebookId, photoUri, songOfTheDay, movieOfTheDay, quote)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      `INSERT INTO entries (title, content, createdAt, mood, notebookId, photoUri, songOfTheDay, songCoverUri, songPreviewUrl, movieOfTheDay, movieCoverUri, quote)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
       [
         title ? title.trim() : '',
         safeContent,
@@ -327,7 +338,10 @@ export function createEntry({
         resolvedId,
         photoUri || null,
         songOfTheDay ? songOfTheDay.trim() : null,
+        songCoverUri || null,
+        songPreviewUrl || null,
         movieOfTheDay ? movieOfTheDay.trim() : null,
+        movieCoverUri || null,
         quote ? quote.trim() : null,
       ]
     );
@@ -399,7 +413,10 @@ export function updateEntry(
     notebookId = null,
     photoUri = null,
     songOfTheDay = null,
+    songCoverUri = null,
+    songPreviewUrl = null,
     movieOfTheDay = null,
+    movieCoverUri = null,
     quote = null,
   }
 ) {
@@ -407,7 +424,7 @@ export function updateEntry(
     db.runSync(
       `UPDATE entries SET
         title = ?, content = ?, mood = ?, notebookId = ?,
-        photoUri = ?, songOfTheDay = ?, movieOfTheDay = ?, quote = ?
+        photoUri = ?, songOfTheDay = ?, songCoverUri = ?, songPreviewUrl = ?, movieOfTheDay = ?, movieCoverUri = ?, quote = ?
        WHERE id = ?;`,
       [
         title ? title.trim() : '',
@@ -416,7 +433,10 @@ export function updateEntry(
         notebookId ? String(notebookId) : null,
         photoUri || null,
         songOfTheDay ? songOfTheDay.trim() : null,
+        songCoverUri || null,
+        songPreviewUrl || null,
         movieOfTheDay ? movieOfTheDay.trim() : null,
+        movieCoverUri || null,
         quote ? quote.trim() : null,
         id,
       ]
@@ -451,6 +471,7 @@ export function createEvent({
   notificationId = null,
   isCompleted = 0,
   notebookId = null,
+  repeat = 'none',
 }) {
   try {
     const safeTitle = title ? title.trim() : '';
@@ -465,8 +486,8 @@ export function createEvent({
     }
 
     const result = db.runSync(
-      `INSERT INTO events (title, description, date, time, reminder, notificationId, isCompleted, notebookId, createdAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      `INSERT INTO events (title, description, date, time, reminder, notificationId, isCompleted, notebookId, repeat, createdAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
       [
         safeTitle,
         description ? description.trim() : '',
@@ -476,6 +497,7 @@ export function createEvent({
         notificationId || null,
         isCompleted ? 1 : 0,
         resolvedNotebookId,
+        repeat || 'none',
         new Date().toISOString(),
       ]
     );
@@ -569,13 +591,14 @@ export function updateEvent(
     notificationId = null,
     isCompleted = 0,
     notebookId = null,
+    repeat = 'none',
   }
 ) {
   try {
     db.runSync(
       `UPDATE events SET
         title = ?, description = ?, date = ?, time = ?,
-        reminder = ?, notificationId = ?, isCompleted = ?, notebookId = ?
+        reminder = ?, notificationId = ?, isCompleted = ?, notebookId = ?, repeat = ?
        WHERE id = ?;`,
       [
         title ? title.trim() : '',
@@ -586,6 +609,7 @@ export function updateEvent(
         notificationId || null,
         isCompleted ? 1 : 0,
         notebookId ? String(notebookId) : null,
+        repeat || 'none',
         id,
       ]
     );
@@ -598,10 +622,40 @@ export function updateEvent(
 
 export function toggleEventCompleted(id) {
   try {
-    db.runSync(
-      'UPDATE events SET isCompleted = CASE WHEN isCompleted = 1 THEN 0 ELSE 1 END WHERE id = ?;',
-      [id]
-    );
+    const ev = db.getFirstSync('SELECT * FROM events WHERE id = ?;', [id]);
+    if (!ev) return false;
+
+    const nextCompleted = ev.isCompleted === 1 ? 0 : 1;
+    db.runSync('UPDATE events SET isCompleted = ? WHERE id = ?;', [nextCompleted, id]);
+
+    // iPhone Reminders behavior: when a repeating event is completed, schedule the next occurrence
+    if (nextCompleted === 1 && ev.repeat && ev.repeat !== 'none') {
+      const nextDate = computeNextRepeatDate(ev.date, ev.repeat);
+      if (nextDate) {
+        const existing = db.getFirstSync(
+          'SELECT id FROM events WHERE title = ? AND date = ? AND time = ? AND repeat = ? LIMIT 1;',
+          [ev.title, nextDate, ev.time, ev.repeat]
+        );
+        if (!existing) {
+          db.runSync(
+            `INSERT INTO events (title, description, date, time, reminder, notificationId, isCompleted, notebookId, repeat, createdAt)
+             VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?);`,
+            [
+              ev.title,
+              ev.description || '',
+              nextDate,
+              ev.time,
+              ev.reminder ? 1 : 0,
+              null,
+              ev.notebookId || null,
+              ev.repeat,
+              new Date().toISOString(),
+            ]
+          );
+        }
+      }
+    }
+
     return true;
   } catch (error) {
     console.error(`[SQLite] Error toggling event ${id}:`, error);

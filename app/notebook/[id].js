@@ -27,6 +27,7 @@ import EventFormModal from '../../components/EventFormModal';
 import EmptyState from '../../components/EmptyState';
 import { parsePhotoUris } from '../../utils/fileUtils';
 import { cancelEventReminder } from '../../utils/notificationUtils';
+import { formatRelativeEventDate, getRepeatLabel } from '../../utils/dateUtils';
 
 function formatEntryDate(isoString) {
   if (!isoString) return '';
@@ -252,9 +253,22 @@ export default function NotebookDetailScreen() {
                       setEventModalVisible(true);
                     }}
                   >
-                    <Text style={styles.eventMeta}>
-                      {ev.date} · {ev.time} {ev.reminder ? '🔔' : ''}
-                    </Text>
+                    <View style={styles.eventMetaRow}>
+                      <Text style={styles.eventMeta}>
+                        {formatRelativeEventDate(ev.date)} · {ev.time}
+                      </Text>
+                      {ev.repeat && ev.repeat !== 'none' && (
+                        <>
+                          <Feather name="repeat" size={10} color={Colors.textMuted} />
+                          <Text style={styles.eventMetaMuted}>
+                            {getRepeatLabel(ev.repeat).toLowerCase()}
+                          </Text>
+                        </>
+                      )}
+                      {Boolean(ev.reminder) && (
+                        <Feather name="bell" size={10} color={Colors.textMuted} />
+                      )}
+                    </View>
                     <Text
                       style={[
                         styles.eventTitle,
@@ -493,12 +507,22 @@ const styles = StyleSheet.create({
   eventBody: {
     flex: 1,
   },
+  eventMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginBottom: 3,
+  },
   eventMeta: {
     fontSize: 11,
     color: Colors.primary,
     fontFamily: 'System',
     fontWeight: '700',
-    marginBottom: 3,
+  },
+  eventMetaMuted: {
+    fontSize: 11,
+    color: Colors.textMuted,
+    fontFamily: 'System',
   },
   eventTitle: {
     fontSize: 14,

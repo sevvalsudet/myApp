@@ -8,6 +8,7 @@ import {
   Alert,
   Image,
   Share,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
@@ -15,6 +16,8 @@ import { Feather } from '@expo/vector-icons';
 import { getEntryById, deleteEntry } from '../../database/db';
 import { parsePhotoUris } from '../../utils/fileUtils';
 import { MONTH_NAMES } from '../../utils/dateUtils';
+import SongPreviewCard from '../../components/SongPreviewCard';
+import MoviePreviewCard from '../../components/MoviePreviewCard';
 
 const JOURNAL_BG = '#F6F2EA';
 const JOURNAL_SURFACE = '#FAF7F1';
@@ -57,6 +60,11 @@ function formatTime24(isoString) {
 export default function EntryDetailScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
+  const { width: screenWidth } = useWindowDimensions();
+
+  // Fit 2 full photos + 1/4 of the 3rd photo inside the right content column
+  const multiPhotoWidth = Math.floor((screenWidth - 40 - 58 - 16) / 2.25);
+  const multiPhotoHeight = Math.round(multiPhotoWidth * 1.32);
 
   const [entry, setEntry] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -276,6 +284,10 @@ export default function EntryDetailScreen() {
                         source={{ uri }}
                         style={[
                           styles.photoCard,
+                          photos.length > 1 && {
+                            width: multiPhotoWidth,
+                            height: multiPhotoHeight,
+                          },
                           photos.length === 1 && styles.photoCardSingle,
                         ]}
                         resizeMode="cover"
@@ -292,45 +304,42 @@ export default function EntryDetailScreen() {
                 <Text style={styles.bodyText}>{entry.content}</Text>
               </TouchableOpacity>
 
-              {/* Optional Highlights (if present) */}
-              {(entry.songOfTheDay ||
-                entry.movieOfTheDay ||
-                entry.quote) && (
+              {/* Playable Song Preview Card (15s preview on album cover) */}
+              {entry.songOfTheDay ? (
+                <SongPreviewCard
+                  songLabel={entry.songOfTheDay}
+                  coverUri={entry.songCoverUri}
+                  previewUrl={entry.songPreviewUrl}
+                  style={{ marginTop: 16 }}
+                />
+              ) : null}
+
+              {/* Movie / Series Poster Card */}
+              {entry.movieOfTheDay ? (
+                <MoviePreviewCard
+                  movieLabel={entry.movieOfTheDay}
+                  coverUri={entry.movieCoverUri}
+                  style={{ marginTop: 10 }}
+                />
+              ) : null}
+
+              {/* Optional Quote Highlight */}
+              {entry.quote ? (
                 <TouchableOpacity
                   style={styles.highlightsBlock}
                   activeOpacity={0.8}
                   onPress={handleOpenEditor}
                 >
-                  {entry.songOfTheDay ? (
-                    <View style={styles.highlightRow}>
-                      <Feather name="music" size={12} color={JOURNAL_MUTED} />
-                      <Text style={styles.highlightText}>
-                        {entry.songOfTheDay}
-                      </Text>
-                    </View>
-                  ) : null}
-                  {entry.movieOfTheDay ? (
-                    <View style={styles.highlightRow}>
-                      <Feather name="film" size={12} color={JOURNAL_MUTED} />
-                      <Text style={styles.highlightText}>
-                        {entry.movieOfTheDay}
-                      </Text>
-                    </View>
-                  ) : null}
-                  {entry.quote ? (
-                    <View style={styles.highlightRow}>
-                      <Feather
-                        name="message-square"
-                        size={12}
-                        color={JOURNAL_MUTED}
-                      />
-                      <Text style={styles.highlightText}>
-                        “{entry.quote}”
-                      </Text>
-                    </View>
-                  ) : null}
+                  <View style={styles.highlightRow}>
+                    <Feather
+                      name="message-square"
+                      size={12}
+                      color={JOURNAL_MUTED}
+                    />
+                    <Text style={styles.highlightText}>“{entry.quote}”</Text>
+                  </View>
                 </TouchableOpacity>
-              )}
+              ) : null}
             </View>
           </View>
 
@@ -513,6 +522,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  songCoverThumb: {
+    width: 26,
+    height: 26,
+    borderRadius: 6,
+    backgroundColor: '#E9E3D8',
   },
   highlightText: {
     flex: 1,

@@ -21,7 +21,11 @@ import {
   toggleEventCompleted,
   deleteEvent,
 } from '../../database/db';
-import { toLocalDateKey } from '../../utils/dateUtils';
+import {
+  toLocalDateKey,
+  formatRelativeEventDate,
+  getRepeatLabel,
+} from '../../utils/dateUtils';
 import { cancelEventReminder } from '../../utils/notificationUtils';
 import EventFormModal from '../../components/EventFormModal';
 import SwipeableEventRow from '../../components/SwipeableEventRow';
@@ -294,9 +298,17 @@ export default function HomeScreen() {
             </Text>
             <View style={styles.eventMetaRow}>
               <Text style={styles.eventTime}>
-                {showDate ? `${ev.date} · ` : ''}
+                {showDate ? `${formatRelativeEventDate(ev.date, todayDate)} · ` : ''}
                 {ev.time}
               </Text>
+              {ev.repeat && ev.repeat !== 'none' && (
+                <>
+                  <Feather name="repeat" size={10} color={Colors.textMuted} />
+                  <Text style={styles.eventNotebook}>
+                    {getRepeatLabel(ev.repeat).toLowerCase()}
+                  </Text>
+                </>
+              )}
               {Boolean(ev.reminder) && (
                 <Feather name="bell" size={10} color={Colors.textMuted} />
               )}
