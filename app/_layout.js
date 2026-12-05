@@ -58,6 +58,14 @@ export default function RootLayout() {
             animation: 'slide_from_right',
           }}
         />
+
+        {/* Settings Screen */}
+        <Stack.Screen
+          name="settings"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
       </Stack>
     </>
   );

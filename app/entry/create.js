@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,14 +12,25 @@ import {
   Keyboard,
   Image,
   ActivityIndicator,
+  Animated,
+  Easing,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Feather } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { createEntry, getEntryById, updateEntry, getAllNotebooks } from '../../database/db';
+import {
+  createEntry,
+  getEntryById,
+  updateEntry,
+  getAllNotebooks,
+  getEventsByDate,
+  getAppSettings,
+} from '../../database/db';
 import { saveImageLocally, parsePhotoUris } from '../../utils/fileUtils';
 import { searchSongs, searchMovies } from '../../utils/mediaCatalog';
+import { toLocalDateKey, formatRelativeEventDate } from '../../utils/dateUtils';
+import { generateJournalPrompt } from '../../utils/geminiService';
 import SongPreviewCard from '../../components/SongPreviewCard';
 import MoviePreviewCard from '../../components/MoviePreviewCard';
 import { DEFAULT_MOODS } from '../../constants/moods';
@@ -131,6 +142,52 @@ export default function CreateEntryScreen() {
   const [notebookModalVisible, setNotebookModalVisible] = useState(false);
   const [moodModalVisible, setMoodModalVisible] = useState(false);
 
+  // Context-aware Gemini smart prompt state
+  const [appSettings] = useState(() => getAppSettings());
+  const [todayEvents, setTodayEvents] = useState([]);
+  const [smartPrompt, setSmartPrompt] = useState(null);
+  const [promptLoading, setPromptLoading] = useState(false);
+  const [promptHistory, setPromptHistory] = useState([]);
+  const promptShimmer = useRef(new Animated.Value(0)).current;
+
+  // Subtle continuous Gemini shimmer animation for the prompt button
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(1400),
+        Animated.timing(promptShimmer, {
+          toValue: 1,
+          duration: 1100,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.timing(promptShimmer, {
+          toValue: 0,
+          duration: 1100,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [promptShimmer]);
+
+  const shimmerTranslateX = promptShimmer.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-70, 130],
+  });
+
+  const shimmerGlowOpacity = promptShimmer.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [0.12, 0.55, 0.12],
+  });
+
+  const sparkleScale = promptShimmer.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [1, 1.18, 1],
+  });
+
   // Time & location display
   const [formattedTime, setFormattedTime] = useState('18:31');
   const [locationName, setLocationName] = useState('pendik');
@@ -156,6 +213,19 @@ export default function CreateEntryScreen() {
       hideSub.remove();
     };
   }, []);
+
+  // Load today's (or calendarDate's) planner events for context-aware prompts
+  useEffect(() => {
+    try {
+      const targetKey =
+        calendarDate && typeof calendarDate === 'string'
+          ? calendarDate
+          : toLocalDateKey(new Date());
+      setTodayEvents(getEventsByDate(targetKey));
+    } catch (error) {
+      console.error('Failed to load events for smart prompt:', error);
+    }
+  }, [calendarDate]);
 
   // Load notebooks and existing entry (if editing)
   useEffect(() => {
@@ -224,6 +294,15 @@ export default function CreateEntryScreen() {
     }
   }, [id, isEditing, paramNotebookId, paramMood]);
 
+  // Format past/selected date label if writing for a specific calendarDate
+  const selectedDatePrefix =
+    !isEditing &&
+    calendarDate &&
+    typeof calendarDate === 'string' &&
+    calendarDate !== toLocalDateKey(new Date())
+      ? `${formatRelativeEventDate(calendarDate)} · `
+      : '';
+
   // Derive active notebook name for display
   const activeNotebookObj = notebooks.find(
     (n) => String(n.id) === String(selectedNotebook)
@@ -291,6 +370,31 @@ export default function CreateEntryScreen() {
   };
 
   /**
+   * Generate (or swap) a context-aware daily journal prompt via Gemini
+   */
+  const handleRequestPrompt = async () => {
+    if (promptLoading) return;
+    setPromptLoading(true);
+    try {
+      const result = await generateJournalPrompt({
+        events: todayEvents,
+        song,
+        movie,
+        previousPrompts: promptHistory,
+        language: appSettings.aiLanguage,
+      });
+      setSmartPrompt(result);
+      if (result?.prompt) {
+        setPromptHistory((prev) => [...prev.slice(-8), result.prompt]);
+      }
+    } catch (error) {
+      console.error('Smart prompt generation failed:', error);
+    } finally {
+      setPromptLoading(false);
+    }
+  };
+
+  /**
    * Toggle highlight input drawer (Music, Movie, Quote)
    */
   const handleToggleHighlight = (tab) => {
@@ -307,11 +411,16 @@ export default function CreateEntryScreen() {
   const handleSave = () => {
     const trimmedContent = content.trim();
     const trimmedTitle = title.trim();
+    const hasAnyMedia =
+      photos.length > 0 ||
+      Boolean(song.trim()) ||
+      Boolean(movie.trim()) ||
+      Boolean(quote.trim());
 
-    if (!trimmedContent && !trimmedTitle) {
+    if (!trimmedContent && !trimmedTitle && !hasAnyMedia) {
       Alert.alert(
         'Empty Entry',
-        'Please write your thoughts or memories before saving.',
+        'Please write something or attach a photo, song, movie, or quote before saving.',
         [{ text: 'OK' }]
       );
       return;
@@ -325,7 +434,7 @@ export default function CreateEntryScreen() {
       if (isEditing) {
         updateEntry(id, {
           title: trimmedTitle || '',
-          content: trimmedContent || '(No content written)',
+          content: trimmedContent,
           mood: null,
           notebookId: selectedNotebook,
           photoUri: serializedPhotoUri,
@@ -357,7 +466,7 @@ export default function CreateEntryScreen() {
 
         createEntry({
           title: trimmedTitle || '',
-          content: trimmedContent || '(No content written)',
+          content: trimmedContent,
           createdAt: targetCreatedAt,
           mood: null,
           notebookId: selectedNotebook,
@@ -417,7 +526,7 @@ export default function CreateEntryScreen() {
             </View>
             <View style={styles.timeLocationRow}>
               <Text style={styles.timeLocationText}>
-                {formattedTime} · {locationName}
+                {selectedDatePrefix}{formattedTime} · {locationName}
               </Text>
             </View>
           </TouchableOpacity>
@@ -443,36 +552,135 @@ export default function CreateEntryScreen() {
             keyboardShouldPersistTaps="always"
             showsVerticalScrollIndicator={false}
           >
-            {/* Add Title Button / Title Input */}
-            {showTitleInput || title ? (
-              <View style={styles.titleInputRow}>
-                <TextInput
-                  style={styles.titleInput}
-                  placeholder="title..."
-                  placeholderTextColor="#A8A398"
-                  value={title}
-                  onChangeText={setTitle}
-                  autoFocus={!title}
-                  maxLength={70}
-                />
+            {/* Add Title (transparent when open) + Gemini Blue Shimmer Prompt Button */}
+            <View style={styles.topPillsRow}>
+              {showTitleInput || title ? (
+                <View style={styles.titleInputRow}>
+                  <TextInput
+                    style={styles.titleInput}
+                    placeholder="title..."
+                    placeholderTextColor="#A8A398"
+                    value={title}
+                    onChangeText={setTitle}
+                    autoFocus={!title}
+                    maxLength={70}
+                  />
+                  <TouchableOpacity
+                    style={styles.titleClearBtn}
+                    onPress={() => {
+                      if (!title) setShowTitleInput(false);
+                      else setTitle('');
+                    }}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                  >
+                    <Text style={styles.titleClearText}>✕</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
                 <TouchableOpacity
-                  style={styles.titleClearBtn}
-                  onPress={() => {
-                    if (!title) setShowTitleInput(false);
-                    else setTitle('');
-                  }}
+                  style={styles.addTitlePill}
+                  onPress={() => setShowTitleInput(true)}
+                  activeOpacity={0.7}
                 >
-                  <Text style={styles.titleClearText}>✕</Text>
+                  <Text style={styles.addTitleText}>+ add title</Text>
                 </TouchableOpacity>
+              )}
+
+              {appSettings.aiEnabled && (
+                <TouchableOpacity
+                  style={[
+                    styles.promptPill,
+                    (smartPrompt || promptLoading) && styles.promptPillActive,
+                  ]}
+                  onPress={handleRequestPrompt}
+                  activeOpacity={0.78}
+                  disabled={promptLoading}
+                >
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[
+                      styles.promptShimmerGlow,
+                      { opacity: shimmerGlowOpacity },
+                    ]}
+                  />
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[
+                      styles.promptShimmerBeam,
+                      { transform: [{ translateX: shimmerTranslateX }, { rotate: '18deg' }] },
+                    ]}
+                  />
+                  <Animated.Text
+                    style={[
+                      styles.promptSparkleGlyph,
+                      { transform: [{ scale: sparkleScale }] },
+                    ]}
+                  >
+                    ✦
+                  </Animated.Text>
+                  <Text style={styles.promptPillText}>
+                    {promptLoading
+                      ? 'thinking...'
+                      : smartPrompt
+                      ? 'new prompt'
+                      : 'prompt me'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {/* Context-Aware Gemini Smart Prompt Card */}
+            {(promptLoading || smartPrompt) && (
+              <View style={styles.smartPromptCard}>
+                <View style={styles.smartPromptHeader}>
+                  <View style={styles.smartPromptBadgeRow}>
+                    <Text style={styles.smartPromptSparkle}>✦</Text>
+                    <Text style={styles.smartPromptLabel}>
+                      {smartPrompt?.contextLabel || 'finding a prompt'}
+                    </Text>
+                  </View>
+
+                  <View style={styles.smartPromptActions}>
+                    <TouchableOpacity
+                      style={styles.smartPromptIconBtn}
+                      onPress={handleRequestPrompt}
+                      disabled={promptLoading}
+                      activeOpacity={0.7}
+                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    >
+                      {promptLoading ? (
+                        <ActivityIndicator size="small" color="#73685E" />
+                      ) : (
+                        <Feather name="refresh-cw" size={13} color="#73685E" />
+                      )}
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.smartPromptIconBtn}
+                      onPress={() => setSmartPrompt(null)}
+                      activeOpacity={0.7}
+                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    >
+                      <Feather name="x" size={14} color="#8A8077" />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                {promptLoading && !smartPrompt ? (
+                  <Text style={styles.smartPromptLoadingText}>
+                    preparing a question for your day...
+                  </Text>
+                ) : (
+                  <Text style={styles.smartPromptQuestion}>
+                    {smartPrompt?.prompt}
+                  </Text>
+                )}
+
+                {smartPrompt?.needsApiKey && (
+                  <Text style={styles.smartPromptHint}>
+                    add EXPO_PUBLIC_GEMINI_API_KEY in .env for live AI prompts
+                  </Text>
+                )}
               </View>
-            ) : (
-              <TouchableOpacity
-                style={styles.addTitlePill}
-                onPress={() => setShowTitleInput(true)}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.addTitleText}>+ add title</Text>
-              </TouchableOpacity>
             )}
 
             {/* Photos Preview: 1 photo = larger; >1 photos = smaller side-by-side scrollable */}
@@ -583,10 +791,33 @@ export default function CreateEntryScreen() {
               />
             )}
 
+            {/* Selected Quote Preview inside note */}
+            {Boolean(quote.trim()) && activeHighlightTab !== 'quote' && (
+              <View style={styles.quotePreviewRow}>
+                <View style={styles.quoteAccentBar} />
+                <TouchableOpacity
+                  style={styles.quotePreviewBody}
+                  activeOpacity={0.75}
+                  onPress={() => setActiveHighlightTab('quote')}
+                >
+                  <Text style={styles.quotePreviewText}>“{quote.trim()}”</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.quoteRemoveBtn}
+                  onPress={() => setQuote('')}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Feather name="x" size={14} color="#8A8077" />
+                </TouchableOpacity>
+              </View>
+            )}
+
             {/* Main Long Text Area */}
             <TextInput
               style={styles.mainTextArea}
-              placeholder="what's here right now?"
+              placeholder={
+                smartPrompt || promptLoading ? '' : "what's here right now?"
+              }
               placeholderTextColor="#A8A398"
               multiline
               textAlignVertical="top"
@@ -738,7 +969,11 @@ export default function CreateEntryScreen() {
                           />
                         ) : (
                           <View style={styles.movieResultPosterPlaceholder}>
-                            <Feather name="film" size={14} color="#8A8077" />
+                            <MaterialCommunityIcons
+                              name="movie-open-outline"
+                              size={16}
+                              color="#8A8077"
+                            />
                           </View>
                         )}
                         <View style={styles.songResultInfo}>
@@ -766,7 +1001,11 @@ export default function CreateEntryScreen() {
                   resizeMode="cover"
                 />
               ) : (
-                <Feather name="film" size={14} color="#7A6B62" />
+                <MaterialCommunityIcons
+                  name="movie-open-outline"
+                  size={16}
+                  color="#7A6B62"
+                />
               )}
               <TextInput
                 style={styles.highlightActiveInput}
@@ -836,8 +1075,8 @@ export default function CreateEntryScreen() {
             >
               <Feather
                 name="image"
-                size={18}
-                color={photos.length > 0 ? '#2E2925' : '#6C645C'}
+                size={20}
+                color={photos.length > 0 ? '#1C1917' : '#3E3834'}
               />
               {photos.length > 0 && <View style={styles.dotIndicator} />}
             </TouchableOpacity>
@@ -854,13 +1093,13 @@ export default function CreateEntryScreen() {
             >
               <Feather
                 name="music"
-                size={17}
-                color={Boolean(song) ? '#2E2925' : '#6C645C'}
+                size={19}
+                color={Boolean(song) ? '#1C1917' : '#3E3834'}
               />
               {Boolean(song) && <View style={styles.dotIndicator} />}
             </TouchableOpacity>
 
-            {/* 3. Film / Movie */}
+            {/* 3. Film / Movie (Clapperboard monochrome outline) */}
             <TouchableOpacity
               style={[
                 styles.toolIconBtn,
@@ -870,10 +1109,10 @@ export default function CreateEntryScreen() {
               onPress={() => handleToggleHighlight('movie')}
               activeOpacity={0.6}
             >
-              <Feather
-                name="film"
-                size={17}
-                color={Boolean(movie) ? '#2E2925' : '#6C645C'}
+              <MaterialCommunityIcons
+                name="movie-open-outline"
+                size={21}
+                color={Boolean(movie) ? '#1C1917' : '#3E3834'}
               />
               {Boolean(movie) && <View style={styles.dotIndicator} />}
             </TouchableOpacity>
@@ -890,8 +1129,8 @@ export default function CreateEntryScreen() {
             >
               <Feather
                 name="message-square"
-                size={17}
-                color={Boolean(quote) ? '#2E2925' : '#6C645C'}
+                size={19}
+                color={Boolean(quote) ? '#1C1917' : '#3E3834'}
               />
               {Boolean(quote) && <View style={styles.dotIndicator} />}
             </TouchableOpacity>
@@ -1205,14 +1444,20 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
 
-  // Add Title Pill
+  // Add Title & Gemini Smart Prompt Pills Row
+  topPillsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 16,
+  },
   addTitlePill: {
     alignSelf: 'flex-start',
     backgroundColor: '#ECE7DF',
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 14,
-    marginBottom: 16,
   },
   addTitleText: {
     fontSize: 12,
@@ -1220,20 +1465,124 @@ const styles = StyleSheet.create({
     fontFamily: 'System',
     fontWeight: '600',
   },
-  titleInputRow: {
+  promptPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F5F1E8',
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    marginBottom: 16,
+    gap: 5,
+    backgroundColor: '#E8F0FE',
     borderWidth: 1,
-    borderColor: '#E6DFD3',
+    borderColor: '#AECBFA',
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 18,
+    overflow: 'hidden',
+    position: 'relative',
+    shadowColor: '#1A73E8',
+    shadowOpacity: 0.14,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  promptPillActive: {
+    backgroundColor: '#DCE8FD',
+    borderColor: '#8AB4F8',
+  },
+  promptShimmerGlow: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#D2E3FC',
+    borderRadius: 18,
+  },
+  promptShimmerBeam: {
+    position: 'absolute',
+    top: -10,
+    bottom: -10,
+    width: 24,
+    backgroundColor: 'rgba(255, 255, 255, 0.55)',
+  },
+  promptSparkleGlyph: {
+    fontSize: 15,
+    lineHeight: 16,
+    color: '#1A73E8',
+    fontWeight: '700',
+  },
+  promptPillText: {
+    fontSize: 12,
+    color: '#1A73E8',
+    fontFamily: 'System',
+    fontWeight: '700',
+    letterSpacing: 0.1,
+  },
+  smartPromptCard: {
+    backgroundColor: 'transparent',
+    paddingHorizontal: 0,
+    paddingVertical: 2,
+    marginBottom: 14,
+  },
+  smartPromptHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 7,
+  },
+  smartPromptBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  smartPromptSparkle: {
+    fontSize: 13,
+    color: '#1A73E8',
+  },
+  smartPromptLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#8A8077',
+    fontFamily: 'System',
+    letterSpacing: 0.2,
+  },
+  smartPromptActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  smartPromptIconBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#EFE9DE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  smartPromptQuestion: {
+    fontSize: 14,
+    lineHeight: 22,
+    color: '#3E3834',
+    fontFamily: 'Courier',
+  },
+  smartPromptLoadingText: {
+    fontSize: 13,
+    lineHeight: 20,
+    color: '#8A8077',
+    fontFamily: 'Courier',
+    fontStyle: 'italic',
+  },
+  smartPromptHint: {
+    marginTop: 8,
+    fontSize: 10,
+    color: '#A0968C',
+    fontFamily: 'System',
+  },
+  titleInputRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'transparent',
+    paddingHorizontal: 0,
+    paddingVertical: 2,
   },
   titleInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '700',
     color: '#2E2925',
     fontFamily: 'Courier',
@@ -1346,6 +1695,34 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
 
+  // Quote Preview inside note
+  quotePreviewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 14,
+    paddingVertical: 2,
+  },
+  quoteAccentBar: {
+    width: 2.5,
+    alignSelf: 'stretch',
+    borderRadius: 2,
+    backgroundColor: '#C7BEB0',
+  },
+  quotePreviewBody: {
+    flex: 1,
+  },
+  quotePreviewText: {
+    fontSize: 13.5,
+    lineHeight: 21,
+    color: '#5C5248',
+    fontFamily: 'Courier',
+    fontStyle: 'italic',
+  },
+  quoteRemoveBtn: {
+    padding: 4,
+  },
+
   // Main Text Area
   mainTextArea: {
     flex: 1,
@@ -1407,21 +1784,21 @@ const styles = StyleSheet.create({
   leftToolsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
   toolIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'transparent',
   },
   toolIconBtnActive: {
-    backgroundColor: '#EBE5DA',
+    backgroundColor: '#E5DFD3',
   },
   toolIconBtnFilled: {
-    backgroundColor: '#EFEBE3',
+    backgroundColor: '#EBE5D9',
   },
   toolSymbol: {
     fontSize: 18,
@@ -1447,7 +1824,7 @@ const styles = StyleSheet.create({
     width: 4,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#7A6B62',
+    backgroundColor: '#2E2925',
   },
 
   // Single Save Button

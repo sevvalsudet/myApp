@@ -110,6 +110,14 @@ export function initDatabase() {
       try { db.execSync("ALTER TABLE events ADD COLUMN repeat TEXT NOT NULL DEFAULT 'none';"); } catch (_) {}
     }
 
+    // ── Settings table (key-value store) ─────────────────────────
+    db.execSync(`
+      CREATE TABLE IF NOT EXISTS settings (
+        key TEXT PRIMARY KEY,
+        value TEXT
+      );
+    `);
+
     // ── Seed default notebooks if none exist ─────────────────────
     const nbCount = db.getFirstSync('SELECT COUNT(*) as cnt FROM notebooks;');
     if (!nbCount || nbCount.cnt === 0) {
@@ -317,7 +325,16 @@ export function createEntry({
 }) {
   try {
     const safeContent = content ? content.trim() : '';
-    if (!safeContent) throw new Error('Content cannot be empty.');
+    const hasTitle = Boolean(title && title.trim());
+    const hasMedia = Boolean(
+      photoUri ||
+        (songOfTheDay && songOfTheDay.trim()) ||
+        (movieOfTheDay && movieOfTheDay.trim()) ||
+        (quote && quote.trim())
+    );
+    if (!safeContent && !hasTitle && !hasMedia) {
+      throw new Error('Entry cannot be empty.');
+    }
 
     let resolvedId = notebookId ? String(notebookId) : null;
     if (!resolvedId) {
@@ -671,4 +688,44 @@ export function deleteEvent(id) {
     console.error(`[SQLite] Error deleting event ${id}:`, error);
     throw error;
   }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// APP SETTINGS CRUD
+// ─────────────────────────────────────────────────────────────────────────────
+
+export function getSetting(key, defaultValue = '') {
+  try {
+    const row = db.getFirstSync('SELECT value FROM settings WHERE key = ?;', [key]);
+    return row && row.value !== null && row.value !== undefined
+      ? row.value
+      : defaultValue;
+  } catch (error) {
+    console.error(`[SQLite] Error reading setting ${key}:`, error);
+    return defaultValue;
+  }
+}
+
+export function setSetting(key, value) {
+  try {
+    db.runSync(
+      'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?);',
+      [key, String(value ?? '')]
+    );
+    return true;
+  } catch (error) {
+    console.error(`[SQLite] Error saving setting ${key}:`, error);
+    return false;
+  }
+}
+
+export function getAppSettings() {
+  const userName = getSetting('userName', '');
+  const aiEnabledRaw = getSetting('aiEnabled', 'true');
+  const aiLanguage = getSetting('aiLanguage', 'auto');
+  return {
+    userName: userName.trim(),
+    aiEnabled: aiEnabledRaw !== 'false',
+    aiLanguage: ['auto', 'tr', 'en'].includes(aiLanguage) ? aiLanguage : 'auto',
+  };
 }

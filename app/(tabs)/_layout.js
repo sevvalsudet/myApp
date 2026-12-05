@@ -98,11 +98,10 @@ export default function TabLayout() {
 
 const styles = StyleSheet.create({
   tabBar: {
-    backgroundColor: '#f5f5f7',
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
+    backgroundColor: Colors.background,
+    borderTopWidth: 0,
     elevation: 0,
-    shadowColor: '#f5f5f7',
+    shadowColor: Colors.background,
     shadowOffset: { width: 0, height: -2 },
     shadowRadius: 6,
     height: Platform.OS === 'ios' ? 84 : 64,

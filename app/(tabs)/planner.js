@@ -6,6 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
+  Modal,
   Animated,
   Easing,
 } from 'react-native';
@@ -19,6 +20,7 @@ import {
   getAllNotebooks,
   toggleEventCompleted,
   deleteEvent,
+  getAppSettings,
 } from '../../database/db';
 import {
   MONTH_NAMES,
@@ -31,7 +33,9 @@ import {
 } from '../../utils/dateUtils';
 import { cancelEventReminder } from '../../utils/notificationUtils';
 import EventFormModal from '../../components/EventFormModal';
+import EnergyRebalanceModal from '../../components/EnergyRebalanceModal';
 import SwipeableEventRow from '../../components/SwipeableEventRow';
+import BottomFadeOverlay from '../../components/BottomFadeOverlay';
 
 /**
  * 3. Planner Screen
@@ -60,7 +64,10 @@ export default function PlannerScreen() {
   }, [paramNotebookId]);
 
   const [eventModalVisible, setEventModalVisible] = useState(false);
+  const [energyModalVisible, setEnergyModalVisible] = useState(false);
+  const [plannerPickerVisible, setPlannerPickerVisible] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null);
+  const [appSettings, setAppSettings] = useState(() => getAppSettings());
 
   // Delayed delete with Undo support
   const [pendingDeleteEvent, setPendingDeleteEvent] = useState(null);
@@ -68,9 +75,47 @@ export default function PlannerScreen() {
   const pendingDeleteRef = useRef(null);
   const screenFade = useRef(new Animated.Value(1)).current;
   const screenSlide = useRef(new Animated.Value(0)).current;
+  const energyShimmer = useRef(new Animated.Value(0)).current;
+
+  // Subtle continuous Gemini shimmer animation for the ✦ button
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(1500),
+        Animated.timing(energyShimmer, {
+          toValue: 1,
+          duration: 1050,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.timing(energyShimmer, {
+          toValue: 0,
+          duration: 1050,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [energyShimmer]);
+
+  const energyBeamX = energyShimmer.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-36, 48],
+  });
+  const energyGlowOpacity = energyShimmer.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [0.08, 0.45, 0.08],
+  });
+  const energySparkleScale = energyShimmer.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [1, 1.2, 1],
+  });
 
   const loadPlannerData = useCallback(() => {
     try {
+      setAppSettings(getAppSettings());
       const planners = getAllNotebooks('planner');
       setPlannerNotebooks(planners);
       const events = getAllEvents();
@@ -325,16 +370,6 @@ export default function PlannerScreen() {
               </Text>
             ) : null}
           </TouchableOpacity>
-
-          {/* Edit Action */}
-          <View style={styles.eventActions}>
-            <TouchableOpacity
-              style={styles.actionBtn}
-              onPress={() => handleOpenEditEvent(ev)}
-            >
-              <Feather name="edit-2" size={14} color={Colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
         </View>
       </SwipeableEventRow>
     );
@@ -353,93 +388,94 @@ export default function PlannerScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Top Bar */}
+        {/* Top Bar (matching Journal header structure) */}
         <View style={styles.topHeader}>
-          <TouchableOpacity
-            style={styles.plannerHeaderLeft}
-            activeOpacity={0.7}
-            onPress={() =>
-              router.push({
-                pathname: '/(tabs)/notebooks',
-                params: { filter: 'planner' },
-              })
-            }
-          >
-            <View style={styles.plannerBookIcon}>
-              <Feather name="calendar" size={16} color={Colors.text} />
-            </View>
-            <Text style={styles.screenTitle} numberOfLines={1}>
-              {selectedPlannerId
-                ? plannerNotebooks.find(
-                    (n) => String(n.id) === String(selectedPlannerId)
-                  )?.name || 'planner'
-                : 'planner'}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.addEventBtn}
-            onPress={handleOpenAddEvent}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.addEventBtnText}>+ add event</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Planner Notebook Filter Chips */}
-        {plannerNotebooks.length > 0 && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.filterStrip}
-          >
+          <View style={styles.plannerHeaderLeft}>
             <TouchableOpacity
-              style={[
-                styles.filterChip,
-                !selectedPlannerId && styles.filterChipActive,
-              ]}
-              onPress={() => setSelectedPlannerId(null)}
+              style={styles.plannerBookIcon}
+              activeOpacity={0.7}
+              onPress={() =>
+                router.push({
+                  pathname: '/(tabs)/notebooks',
+                  params: { filter: 'planner' },
+                })
+              }
             >
-              <Text
-                style={[
-                  styles.filterChipText,
-                  !selectedPlannerId && styles.filterChipTextActive,
-                ]}
-              >
-                all planners
-              </Text>
+              <Feather name="book-open" size={17} color="#1C1C1E" />
             </TouchableOpacity>
 
-            {plannerNotebooks.map((nb) => {
-              const active = String(selectedPlannerId) === String(nb.id);
-              return (
-                <TouchableOpacity
-                  key={nb.id}
-                  style={[styles.filterChip, active && styles.filterChipActive]}
-                  onPress={() =>
-                    setSelectedPlannerId((prev) =>
-                      String(prev) === String(nb.id) ? null : String(nb.id)
-                    )
-                  }
+            <TouchableOpacity
+              style={styles.plannerTitleBtn}
+              activeOpacity={0.7}
+              onPress={() => setPlannerPickerVisible(true)}
+            >
+              <View style={styles.plannerTitleRow}>
+                <Text style={styles.screenTitle} numberOfLines={1}>
+                  {selectedPlannerId
+                    ? plannerNotebooks.find(
+                        (n) => String(n.id) === String(selectedPlannerId)
+                      )?.name || 'planner'
+                    : 'all planners'}
+                </Text>
+                <Feather
+                  name="chevron-down"
+                  size={15}
+                  color="#8E8E93"
+                  style={{ marginTop: 2 }}
+                />
+              </View>
+              <Text style={styles.eventsCount}>
+                {filteredUpcomingEvents.length}{' '}
+                {filteredUpcomingEvents.length === 1 ? 'event' : 'events'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.topHeaderActions}>
+            {appSettings.aiEnabled && (
+              <TouchableOpacity
+                style={styles.energyBtn}
+                onPress={() => setEnergyModalVisible(true)}
+                activeOpacity={0.75}
+              >
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    styles.energyShimmerGlow,
+                    { opacity: energyGlowOpacity },
+                  ]}
+                />
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    styles.energyShimmerBeam,
+                    {
+                      transform: [
+                        { translateX: energyBeamX },
+                        { rotate: '20deg' },
+                      ],
+                    },
+                  ]}
+                />
+                <Animated.Text
+                  style={[
+                    styles.energyBtnGlyph,
+                    { transform: [{ scale: energySparkleScale }] },
+                  ]}
                 >
-                  <View
-                    style={[
-                      styles.nbDot,
-                      { backgroundColor: nb.coverColor || Colors.accentPill },
-                    ]}
-                  />
-                  <Text
-                    style={[
-                      styles.filterChipText,
-                      active && styles.filterChipTextActive,
-                    ]}
-                  >
-                    {nb.name}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        )}
+                  ✦
+                </Animated.Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity
+              style={styles.addEventBtn}
+              onPress={handleOpenAddEvent}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.addEventBtnText}>+ add event</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
 
         {/* Monthly Calendar */}
         <View style={styles.calendarCard}>
@@ -473,7 +509,7 @@ export default function PlannerScreen() {
             ))}
           </View>
 
-          {/* 7-Column Calendar Grid (borderless, red circle for dates with events) */}
+          {/* 7-Column Calendar Grid (Apple Calendar style: red today circle, charcoal selected, subtle dot for events) */}
           <View style={styles.gridContainer}>
             {calendarCells.map((cell) => {
               if (cell.type === 'empty') {
@@ -485,37 +521,42 @@ export default function PlannerScreen() {
               const isSelected = selectedDateKey === cell.dateKey;
 
               return (
-                <View key={cell.key} style={styles.dayCellWrapper}>
-                  <TouchableOpacity
+                <TouchableOpacity
+                  key={cell.key}
+                  style={styles.dayCellWrapper}
+                  onPress={() =>
+                    setSelectedDateKey((prev) =>
+                      prev === cell.dateKey ? null : cell.dateKey
+                    )
+                  }
+                  activeOpacity={0.7}
+                >
+                  <View
                     style={[
                       styles.dayBubble,
                       cell.isToday && !isSelected && styles.todayBubble,
-                      cell.isToday && hasEvents && !isSelected && styles.todayWithEventBubble,
-                      !cell.isToday && hasEvents && !isSelected && styles.eventDayBubble,
                       isSelected && styles.selectedDayBubble,
                     ]}
-                    onPress={() =>
-                      setSelectedDateKey((prev) =>
-                        prev === cell.dateKey ? null : cell.dateKey
-                      )
-                    }
-                    activeOpacity={0.75}
                   >
                     <Text
                       style={[
                         styles.dayNumber,
-                        cell.isToday && styles.todayLabel,
-                        cell.isToday && !hasEvents && !isSelected && styles.todayNumber,
-                        cell.isToday && hasEvents && !isSelected && styles.todayWithEventText,
-                        !cell.isToday && hasEvents && !isSelected && styles.dayNumberWithEvent,
+                        cell.isToday && !isSelected && styles.todayNumber,
                         isSelected && styles.selectedDayNumber,
                       ]}
                       numberOfLines={1}
                     >
-                      {cell.isToday ? 'today' : cell.day}
+                      {cell.day}
                     </Text>
-                  </TouchableOpacity>
-                </View>
+                  </View>
+                  <View
+                    style={[
+                      styles.eventDot,
+                      hasEvents && styles.eventDotVisible,
+                      hasEvents && cell.isToday && !isSelected && styles.eventDotToday,
+                    ]}
+                  />
+                </TouchableOpacity>
               );
             })}
           </View>
@@ -570,6 +611,9 @@ export default function PlannerScreen() {
         </View>
       </ScrollView>
 
+      {/* Soft Bottom Fade into Tab Bar */}
+      <BottomFadeOverlay />
+
       {/* Undo Delete Toast */}
       {pendingDeleteEvent && (
         <View style={styles.undoToast}>
@@ -597,6 +641,94 @@ export default function PlannerScreen() {
         }}
         onSaved={loadPlannerData}
       />
+
+      <EnergyRebalanceModal
+        visible={energyModalVisible}
+        todayEvents={eventsByDate[todayKey] || []}
+        todayKey={todayKey}
+        language={appSettings.aiLanguage}
+        onClose={() => setEnergyModalVisible(false)}
+        onUpdated={loadPlannerData}
+      />
+
+      {/* Planner Notebook Picker Modal */}
+      <Modal
+        visible={plannerPickerVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPlannerPickerVisible(false)}
+      >
+        <TouchableOpacity
+          style={styles.pickerBackdrop}
+          activeOpacity={1}
+          onPress={() => setPlannerPickerVisible(false)}
+        >
+          <View style={styles.pickerSheet}>
+            <Text style={styles.pickerTitle}>select planner</Text>
+
+            <TouchableOpacity
+              style={[
+                styles.pickerOption,
+                !selectedPlannerId && styles.pickerOptionSelected,
+              ]}
+              onPress={() => {
+                setSelectedPlannerId(null);
+                setPlannerPickerVisible(false);
+              }}
+            >
+              <View
+                style={[styles.pickerDot, { backgroundColor: '#D1D1D6' }]}
+              />
+              <Text
+                style={[
+                  styles.pickerOptionText,
+                  !selectedPlannerId && styles.pickerOptionTextSelected,
+                ]}
+              >
+                all planners
+              </Text>
+              {!selectedPlannerId && (
+                <Feather name="check" size={15} color="#1C1C1E" />
+              )}
+            </TouchableOpacity>
+
+            {plannerNotebooks.map((nb) => {
+              const isSelected = String(selectedPlannerId) === String(nb.id);
+              return (
+                <TouchableOpacity
+                  key={nb.id}
+                  style={[
+                    styles.pickerOption,
+                    isSelected && styles.pickerOptionSelected,
+                  ]}
+                  onPress={() => {
+                    setSelectedPlannerId(String(nb.id));
+                    setPlannerPickerVisible(false);
+                  }}
+                >
+                  <View
+                    style={[
+                      styles.pickerDot,
+                      { backgroundColor: nb.coverColor || '#E8D2C2' },
+                    ]}
+                  />
+                  <Text
+                    style={[
+                      styles.pickerOptionText,
+                      isSelected && styles.pickerOptionTextSelected,
+                    ]}
+                  >
+                    {nb.name}
+                  </Text>
+                  {isSelected && (
+                    <Feather name="check" size={15} color="#1C1C1E" />
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </TouchableOpacity>
+      </Modal>
       </Animated.View>
     </SafeAreaView>
   );
@@ -610,7 +742,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 18,
     paddingTop: 10,
-    paddingBottom: 40,
+    paddingBottom: 56,
   },
   topHeader: {
     flexDirection: 'row',
@@ -621,38 +753,126 @@ const styles = StyleSheet.create({
   plannerHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 11,
     flex: 1,
     marginRight: 10,
   },
   plannerBookIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E5E5EA',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  plannerTitleBtn: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  plannerTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
   screenTitle: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: Colors.text,
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1C1C1E',
     fontFamily: 'System',
-    letterSpacing: -0.4,
+    letterSpacing: -0.2,
     flexShrink: 1,
   },
+  eventsCount: {
+    fontSize: 12,
+    color: '#8E8E93',
+    fontFamily: 'System',
+    marginTop: 1,
+  },
+  pickerBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.32)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  pickerSheet: {
+    width: '100%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 20,
+  },
+  pickerTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#8E8E93',
+    fontFamily: 'System',
+    marginBottom: 14,
+  },
+  pickerOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    gap: 12,
+  },
+  pickerOptionSelected: {
+    backgroundColor: '#F2F2F7',
+  },
+  pickerDot: {
+    width: 11,
+    height: 11,
+    borderRadius: 5.5,
+  },
+  pickerOptionText: {
+    flex: 1,
+    fontSize: 14,
+    color: '#1C1C1E',
+    fontFamily: 'System',
+  },
+  pickerOptionTextSelected: {
+    fontWeight: '600',
+  },
+  topHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  energyBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#EAF3FF',
+    borderWidth: 1,
+    borderColor: '#C5DEFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  energyShimmerGlow: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#CFE4FF',
+    borderRadius: 18,
+  },
+  energyShimmerBeam: {
+    position: 'absolute',
+    top: -8,
+    bottom: -8,
+    width: 14,
+    backgroundColor: 'rgba(255, 255, 255, 0.65)',
+  },
+  energyBtnGlyph: {
+    fontSize: 16,
+    color: '#007AFF',
+  },
   addEventBtn: {
-    backgroundColor: '#ff4245',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 22,
-    shadowColor: '#ff4245',
-    shadowOpacity: 0.16,
-    shadowOffset: { width: 0, height: 3 },
-    shadowRadius: 6,
-    elevation: 3,
+    backgroundColor: '#1C1C1E',
+    paddingHorizontal: 15,
+    paddingVertical: 9,
+    borderRadius: 20,
   },
   addEventBtnText: {
     fontSize: 13,
@@ -747,57 +967,48 @@ const styles = StyleSheet.create({
     width: '14.2857%',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 4,
+    paddingVertical: 3,
   },
   dayBubble: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
   todayBubble: {
-    backgroundColor: 'transparent',
-    borderWidth: 1.5,
-    borderColor: '#D1D1D6',
-  },
-  todayWithEventBubble: {
-    backgroundColor: 'transparent',
-    borderWidth: 1.5,
-    borderColor: '#ff4245',
+    backgroundColor: '#ff4245',
   },
   selectedDayBubble: {
     backgroundColor: '#1C1C1E',
   },
-  eventDayBubble: {
-    backgroundColor: '#ff4245',
-  },
   dayNumber: {
     fontSize: 14,
-    color: Colors.text,
+    color: '#1C1C1E',
     fontFamily: 'System',
     fontWeight: '500',
-  },
-  todayLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  todayWithEventText: {
-    color: '#ff4245',
-    fontWeight: '700',
-  },
-  dayNumberWithEvent: {
-    color: '#FFFFFF',
-    fontWeight: '700',
   },
   selectedDayNumber: {
     color: '#FFFFFF',
     fontWeight: '700',
   },
   todayNumber: {
-    color: Colors.text,
+    color: '#FFFFFF',
     fontWeight: '700',
+  },
+  eventDot: {
+    width: 4.5,
+    height: 4.5,
+    borderRadius: 2.25,
+    marginTop: 3,
+    backgroundColor: 'transparent',
+  },
+  eventDotVisible: {
+    backgroundColor: '#ff4245',
+  },
+  eventDotToday: {
+    backgroundColor: '#ff4245',
   },
   sectionBlock: {
     marginBottom: 22,
@@ -812,16 +1023,15 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.borderSubtle,
   },
   sectionTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#636366',
     fontFamily: 'System',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
+    letterSpacing: 0.1,
   },
   sectionCount: {
-    fontSize: 11,
-    color: Colors.textMuted,
+    fontSize: 12,
+    color: '#8E8E93',
     fontFamily: 'System',
   },
   emptyCard: {
@@ -851,14 +1061,14 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 10,
     borderWidth: 1.5,
-    borderColor: Colors.primary,
+    borderColor: '#C7C7CC',
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 2,
   },
   checkboxChecked: {
-    backgroundColor: Colors.primaryDark,
-    borderColor: Colors.primaryDark,
+    backgroundColor: '#1C1C1E',
+    borderColor: '#1C1C1E',
   },
   checkboxTick: {
     color: '#FFFFFF',
@@ -876,10 +1086,10 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   eventTimeText: {
-    fontSize: 11,
-    color: Colors.primaryDark,
+    fontSize: 12,
+    color: '#6E6E73',
     fontFamily: 'System',
-    fontWeight: '700',
+    fontWeight: '600',
   },
   reminderBadge: {
     fontSize: 10,
@@ -896,23 +1106,23 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   nbChipText: {
-    fontSize: 10,
-    color: Colors.textMuted,
+    fontSize: 12,
+    color: '#8E8E93',
     fontFamily: 'System',
   },
   eventTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.text,
+    fontSize: 15,
+    fontWeight: '500',
+    color: '#1C1C1E',
     fontFamily: 'System',
   },
   eventTitleDone: {
     textDecorationLine: 'line-through',
-    color: Colors.textMuted,
+    color: '#8E8E93',
   },
   eventDescription: {
-    fontSize: 12,
-    color: Colors.textSecondary,
+    fontSize: 12.5,
+    color: '#6E6E73',
     fontFamily: 'System',
     marginTop: 3,
     lineHeight: 18,

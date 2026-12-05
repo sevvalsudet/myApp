@@ -8,9 +8,10 @@ import {
   TouchableOpacity,
   Image,
   Alert,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { parsePhotoUris } from '../utils/fileUtils';
 import {
   MONTH_NAMES,
@@ -46,6 +47,10 @@ export default function JournalArchiveGridModal({
   onSelectDate,
   onOpenEntry,
 }) {
+  const { width: screenWidth } = useWindowDimensions();
+  // Exact 3-column width for Movies (2 gaps * 10 = 20px) and 4-column width for Music (3 gaps * 10 = 30px)
+  const movieCardWidth = Math.floor((screenWidth - 40 - 20) / 3);
+  const musicCardWidth = Math.floor((screenWidth - 40 - 30) / 4);
   const today = useMemo(() => new Date(), []);
   const [archiveFilter, setArchiveFilter] = useState('all'); // 'all' | 'movie' | 'music'
 
@@ -83,74 +88,132 @@ export default function JournalArchiveGridModal({
     return map;
   }, [entries]);
 
-  // Build visual tile map for the active filter ('all' | 'movie' | 'music')
-  const { tileByDate, usingSamples } = useMemo(() => {
+  // Build visual tile map for calendar 'all' view
+  // Priority: photo thumbnail -> text -> movie -> music -> quote
+  const tileByDate = useMemo(() => {
     const result = {};
+    for (const [dateKey, dayEntries] of Object.entries(entriesByDate)) {
+      let firstPhoto = null;
+      let hasText = false;
+      let hasMovie = false;
+      let hasMusic = false;
+      let hasQuote = false;
 
-    if (archiveFilter === 'all') {
-      for (const [dateKey, dayEntries] of Object.entries(entriesByDate)) {
-        let firstPhoto = null;
-        for (const e of dayEntries) {
+      for (const e of dayEntries) {
+        if (!firstPhoto) {
           const photos = parsePhotoUris(e.photoUri);
           if (photos.length > 0) {
             firstPhoto = photos[0];
-            break;
           }
         }
-        result[dateKey] = {
-          kind: firstPhoto ? 'photo' : 'text',
-          coverUri: firstPhoto,
-          entry: dayEntries[0],
-        };
-      }
-      return { tileByDate: result, usingSamples: false };
-    }
-
-    if (archiveFilter === 'movie') {
-      for (const [dateKey, dayEntries] of Object.entries(entriesByDate)) {
-        const match = dayEntries.find(
-          (e) => e.movieOfTheDay && e.movieOfTheDay.trim() !== ''
-        );
-        if (match) {
-          result[dateKey] = {
-            kind: 'movie',
-            title: match.movieOfTheDay,
-            coverUri: resolveMovieCover(match.movieOfTheDay, match.movieCoverUri),
-            entry: match,
-          };
+        if (
+          (e.content && e.content.trim() !== '') ||
+          (e.title && e.title.trim() !== '')
+        ) {
+          hasText = true;
+        }
+        if (e.movieOfTheDay && e.movieOfTheDay.trim() !== '') {
+          hasMovie = true;
+        }
+        if (e.songOfTheDay && e.songOfTheDay.trim() !== '') {
+          hasMusic = true;
+        }
+        if (e.quote && e.quote.trim() !== '') {
+          hasQuote = true;
         }
       }
-      if (Object.keys(result).length === 0) {
-        return {
-          tileByDate: getSampleArchiveMap('movie', today),
-          usingSamples: true,
-        };
-      }
-      return { tileByDate: result, usingSamples: false };
-    }
 
-    // archiveFilter === 'music'
-    for (const [dateKey, dayEntries] of Object.entries(entriesByDate)) {
-      const match = dayEntries.find(
-        (e) => e.songOfTheDay && e.songOfTheDay.trim() !== ''
-      );
-      if (match) {
-        result[dateKey] = {
-          kind: 'music',
-          title: match.songOfTheDay,
-          coverUri: resolveSongCover(match.songOfTheDay, match.songCoverUri),
-          entry: match,
-        };
-      }
-    }
-    if (Object.keys(result).length === 0) {
-      return {
-        tileByDate: getSampleArchiveMap('music', today),
-        usingSamples: true,
+      let kind = 'text';
+      if (firstPhoto) kind = 'photo';
+      else if (hasText) kind = 'text';
+      else if (hasMovie) kind = 'movie';
+      else if (hasMusic) kind = 'music';
+      else if (hasQuote) kind = 'quote';
+
+      result[dateKey] = {
+        kind,
+        coverUri: firstPhoto,
+        entry: dayEntries[0],
       };
     }
-    return { tileByDate: result, usingSamples: false };
-  }, [archiveFilter, entriesByDate, today]);
+    return result;
+  }, [entriesByDate]);
+
+  // Build ALL movie or music items (never collapsing same-day entries or hiding older months)
+  const { mediaMonthGroups, usingSamples } = useMemo(() => {
+    if (archiveFilter !== 'movie' && archiveFilter !== 'music') {
+      return { mediaMonthGroups: [], usingSamples: false };
+    }
+
+    const isMovie = archiveFilter === 'movie';
+    const matching = [];
+
+    for (const entry of entries) {
+      const rawTitle = isMovie ? entry.movieOfTheDay : entry.songOfTheDay;
+      if (!rawTitle || !rawTitle.trim()) continue;
+      const dateKey = toLocalDateKey(entry.createdAt) || toLocalDateKey(today);
+      matching.push({
+        key: `${entry.id}-${dateKey}`,
+        dateKey,
+        createdAt: entry.createdAt || '',
+        kind: archiveFilter,
+        title: rawTitle.trim(),
+        coverUri: isMovie
+          ? resolveMovieCover(rawTitle, entry.movieCoverUri)
+          : resolveSongCover(rawTitle, entry.songCoverUri),
+        entry,
+        isSample: false,
+      });
+    }
+
+    let items = matching;
+    let isSampleMode = false;
+
+    if (items.length === 0) {
+      const sampleMap = getSampleArchiveMap(archiveFilter, today);
+      items = Object.entries(sampleMap).map(([dateKey, tile]) => ({
+        key: `sample-${dateKey}`,
+        dateKey,
+        createdAt: dateKey,
+        ...tile,
+        isSample: true,
+      }));
+      isSampleMode = true;
+    }
+
+    // Sort newest first
+    items.sort((a, b) => {
+      const dateCmp = (b.dateKey || '').localeCompare(a.dateKey || '');
+      if (dateCmp !== 0) return dateCmp;
+      return (b.createdAt || '').localeCompare(a.createdAt || '');
+    });
+
+    // Group dynamically by YYYY-MM so every single month/year with media is shown
+    const groupsMap = new Map();
+    for (const item of items) {
+      const [yStr, mStr] = (item.dateKey || '').split('-');
+      const year = Number(yStr) || today.getFullYear();
+      const monthIndex = Math.max(0, Math.min(11, (Number(mStr) || 1) - 1));
+      const monthKey = `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
+      if (!groupsMap.has(monthKey)) {
+        const showYear = year !== today.getFullYear();
+        groupsMap.set(monthKey, {
+          key: monthKey,
+          label: showYear
+            ? `${MONTH_NAMES[monthIndex]} ${year}`
+            : MONTH_NAMES[monthIndex],
+          shortMonth: MONTH_NAMES[monthIndex].slice(0, 3).toLowerCase(),
+          items: [],
+        });
+      }
+      groupsMap.get(monthKey).items.push(item);
+    }
+
+    return {
+      mediaMonthGroups: Array.from(groupsMap.values()),
+      usingSamples: isSampleMode,
+    };
+  }, [archiveFilter, entries, today]);
 
   const handleCellPress = (cell, tile) => {
     if (tile?.isSample) {
@@ -210,11 +273,19 @@ export default function JournalArchiveGridModal({
                 onPress={() => setArchiveFilter(tab.id)}
                 activeOpacity={0.75}
               >
-                <Feather
-                  name={tab.icon}
-                  size={13}
-                  color={active ? '#FAF7F0' : JOURNAL_MUTED}
-                />
+                {tab.id === 'movie' ? (
+                  <MaterialCommunityIcons
+                    name="movie-open-outline"
+                    size={14}
+                    color={active ? '#FAF7F0' : JOURNAL_MUTED}
+                  />
+                ) : (
+                  <Feather
+                    name={tab.icon}
+                    size={13}
+                    color={active ? '#FAF7F0' : JOURNAL_MUTED}
+                  />
+                )}
                 <Text
                   style={[
                     styles.filterPillText,
@@ -282,7 +353,7 @@ export default function JournalArchiveGridModal({
 
                       const tile = tileByDate[cell.dateKey];
                       const hasCover = Boolean(tile?.coverUri);
-                      const isTextOnly = tile?.kind === 'text';
+                      const isIconTile = Boolean(tile) && !hasCover;
 
                       return (
                         <View key={cell.key} style={styles.cellSlot}>
@@ -290,7 +361,7 @@ export default function JournalArchiveGridModal({
                             style={[
                               styles.dayTile,
                               cell.isToday && !tile && styles.todayDashedCircle,
-                              isTextOnly && styles.textOnlyTile,
+                              isIconTile && styles.textOnlyTile,
                             ]}
                             activeOpacity={0.75}
                             onPress={() => handleCellPress(cell, tile)}
@@ -301,12 +372,32 @@ export default function JournalArchiveGridModal({
                                 style={styles.coverImage}
                                 resizeMode="cover"
                               />
-                            ) : isTextOnly ? (
-                              <Feather
-                                name="align-left"
-                                size={17}
-                                color="#6F675E"
-                              />
+                            ) : isIconTile ? (
+                              tile.kind === 'movie' ? (
+                                <MaterialCommunityIcons
+                                  name="movie-open-outline"
+                                  size={19}
+                                  color="#6F675E"
+                                />
+                              ) : tile.kind === 'music' ? (
+                                <Feather
+                                  name="music"
+                                  size={17}
+                                  color="#6F675E"
+                                />
+                              ) : tile.kind === 'quote' ? (
+                                <Feather
+                                  name="message-square"
+                                  size={17}
+                                  color="#6F675E"
+                                />
+                              ) : (
+                                <Feather
+                                  name="align-left"
+                                  size={17}
+                                  color="#6F675E"
+                                />
+                              )
                             ) : (
                               <Text
                                 style={[
@@ -326,49 +417,44 @@ export default function JournalArchiveGridModal({
               );
             })
           ) : (
-            /* Large Movie Poster (2:3) & Music Album (1:1) Archive Grid grouped by month */
-            monthsList.map((m) => {
-              const monthPrefix = `${m.year}-${String(m.monthIndex + 1).padStart(
-                2,
-                '0'
-              )}`;
-              const monthItems = Object.entries(tileByDate)
-                .filter(([dateKey]) => dateKey.startsWith(monthPrefix))
-                .sort(([a], [b]) => b.localeCompare(a));
-
-              if (monthItems.length === 0) return null;
-
+            /* Large Movie Poster (2:3) & Music Album (1:1) Archive Grid grouped by month (3 per row, all entries) */
+            mediaMonthGroups.map((group) => {
               const isMovie = archiveFilter === 'movie';
               const noun = isMovie
-                ? monthItems.length === 1
+                ? group.items.length === 1
                   ? 'movie'
                   : 'movies'
-                : monthItems.length === 1
+                : group.items.length === 1
                 ? 'song'
                 : 'songs';
 
               return (
-                <View key={m.key} style={styles.monthSection}>
+                <View key={group.key} style={styles.monthSection}>
                   <View style={styles.monthTitleRow}>
-                    <Text style={styles.monthHeading}>{m.label}</Text>
+                    <Text style={styles.monthHeading}>{group.label}</Text>
                     <Text style={styles.monthDayCount}>
-                      {monthItems.length} {noun}
+                      {group.items.length} {noun}
                     </Text>
                   </View>
 
                   <View style={styles.mediaGrid}>
-                    {monthItems.map(([dateKey, tile]) => {
-                      const dayNum = Number(dateKey.split('-')[2]);
-                      const shortLabel = `${m.label.slice(0, 3).toLowerCase()} ${dayNum}`;
+                    {group.items.map((item) => {
+                      const dayNum = Number((item.dateKey || '').split('-')[2]);
+                      const shortLabel = `${group.shortMonth} ${dayNum || ''}`.trim();
                       return (
                         <TouchableOpacity
-                          key={dateKey}
-                          style={styles.mediaCard}
+                          key={item.key}
+                          style={[
+                            styles.mediaCard,
+                            { width: isMovie ? movieCardWidth : musicCardWidth },
+                          ]}
                           activeOpacity={0.82}
-                          onPress={() => handleCellPress({ dateKey }, tile)}
+                          onPress={() =>
+                            handleCellPress({ dateKey: item.dateKey }, item)
+                          }
                         >
                           <Image
-                            source={{ uri: tile.coverUri }}
+                            source={{ uri: item.coverUri }}
                             style={
                               isMovie
                                 ? styles.moviePosterImage
@@ -377,7 +463,7 @@ export default function JournalArchiveGridModal({
                             resizeMode="cover"
                           />
                           <Text style={styles.mediaTitle} numberOfLines={1}>
-                            {tile.title}
+                            {item.title}
                           </Text>
                           <Text style={styles.mediaDate}>{shortLabel}</Text>
                         </TouchableOpacity>
@@ -563,11 +649,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     paddingHorizontal: 6,
-    gap: 12,
+    gap: 10,
   },
   mediaCard: {
-    width: '30.5%',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   moviePosterImage: {
     width: '100%',

@@ -11,9 +11,12 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
-import { createEvent, updateEvent, getAllNotebooks } from '../database/db';
+import { createEvent, updateEvent, getAllNotebooks, getAppSettings } from '../database/db';
+import { parseNaturalLanguageEvent } from '../utils/geminiService';
 import {
   MONTH_NAMES,
   WEEKDAY_LABELS,
@@ -57,6 +60,12 @@ export default function EventFormModal({
   const [selectedNotebookId, setSelectedNotebookId] = useState(null);
   const [saving, setSaving] = useState(false);
 
+  // Natural-language AI quick fill state
+  const [aiEnabled, setAiEnabled] = useState(true);
+  const [quickText, setQuickText] = useState('');
+  const [parsingQuick, setParsingQuick] = useState(false);
+  const [quickFilledHint, setQuickFilledHint] = useState('');
+
   // Picker toggles
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [pickerYear, setPickerYear] = useState(today.getFullYear());
@@ -70,6 +79,9 @@ export default function EventFormModal({
     setPlannerNotebooks(loadedPlanners);
     setShowDatePicker(false);
     setShowTimePicker(false);
+    setAiEnabled(getAppSettings().aiEnabled);
+    setQuickText('');
+    setQuickFilledHint('');
 
     const targetDateStr = initialEvent?.date || defaultDate || todayKey;
     const [y, m] = targetDateStr.split('-').map(Number);
@@ -153,6 +165,43 @@ export default function EventFormModal({
     setReminder(nextVal);
   };
 
+  const handleQuickFill = async () => {
+    const trimmed = quickText.trim();
+    if (!trimmed || parsingQuick) return;
+    setParsingQuick(true);
+    setQuickFilledHint('');
+    try {
+      const parsed = await parseNaturalLanguageEvent(trimmed, new Date());
+      if (parsed) {
+        setTitle(parsed.title || '');
+        if (parsed.description) setDescription(parsed.description);
+        if (parsed.date) {
+          setDate(parsed.date);
+          const [y, m] = parsed.date.split('-').map(Number);
+          if (y && m) {
+            setPickerYear(y);
+            setPickerMonth(m - 1);
+          }
+        }
+        if (parsed.time) setTime(parsed.time);
+        if (parsed.repeat) setRepeat(parsed.repeat);
+        // Automatically enable reminder notification as requested
+        if (parsed.reminder !== false) {
+          await requestNotificationPermission();
+          setReminder(true);
+        } else {
+          setReminder(false);
+        }
+        setQuickText('');
+        setQuickFilledHint('filled automatically · reminder on');
+      }
+    } catch (error) {
+      console.error('Quick fill failed:', error);
+    } finally {
+      setParsingQuick(false);
+    }
+  };
+
   const handleSave = async () => {
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
@@ -225,10 +274,84 @@ export default function EventFormModal({
             activeOpacity={1}
             onPress={() => {}}
           >
-            <ScrollView showsVerticalScrollIndicator={false}>
+            {/* Sticky Modal Header: X (cancel) on left, Title center, ✓ (save) on right */}
+            <View style={styles.modalHeaderBar}>
+              <TouchableOpacity
+                style={styles.headerCancelBtn}
+                onPress={onClose}
+                disabled={saving}
+                activeOpacity={0.7}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              >
+                <Feather name="x" size={17} color="#6E6E73" />
+              </TouchableOpacity>
+
               <Text style={styles.modalTitle}>
                 {initialEvent ? 'Edit Event' : 'New Event'}
               </Text>
+
+              <TouchableOpacity
+                style={[
+                  styles.headerSaveBtn,
+                  saving && styles.saveBtnDisabled,
+                ]}
+                onPress={handleSave}
+                disabled={saving}
+                activeOpacity={0.8}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              >
+                {saving ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Feather name="check" size={17} color="#FFFFFF" />
+                )}
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ paddingBottom: 6 }}
+            >
+
+              {/* Natural-Language AI Quick Fill (Apple Blue Calm Styling) */}
+              {!initialEvent && aiEnabled && (
+                <View style={styles.quickFillWrap}>
+                  <View style={styles.quickFillBar}>
+                    <Text style={styles.quickFillSparkle}>✦</Text>
+                    <TextInput
+                      style={styles.quickFillInput}
+                      placeholder="Tomorrow 15:00 dentist, or every weekday 08:30..."
+                      placeholderTextColor="#8E8E93"
+                      value={quickText}
+                      onChangeText={setQuickText}
+                      returnKeyType="done"
+                      onSubmitEditing={handleQuickFill}
+                      editable={!parsingQuick}
+                    />
+                    <TouchableOpacity
+                      style={[
+                        styles.quickFillBtn,
+                        (!quickText.trim() || parsingQuick) &&
+                          styles.quickFillBtnDisabled,
+                      ]}
+                      onPress={handleQuickFill}
+                      disabled={!quickText.trim() || parsingQuick}
+                      activeOpacity={0.75}
+                    >
+                      {parsingQuick ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <Text style={styles.quickFillBtnText}>fill</Text>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                  {quickFilledHint ? (
+                    <Text style={styles.quickFilledHint}>
+                      ✦ {quickFilledHint}
+                    </Text>
+                  ) : null}
+                </View>
+              )}
 
               {/* Title */}
               <Text style={styles.fieldLabel}>title *</Text>
@@ -239,7 +362,6 @@ export default function EventFormModal({
                 value={title}
                 onChangeText={setTitle}
                 maxLength={60}
-                autoFocus={!initialEvent}
               />
 
               {/* Description (optional) */}
@@ -515,29 +637,9 @@ export default function EventFormModal({
                 <Switch
                   value={reminder}
                   onValueChange={handleToggleReminder}
-                  trackColor={{ false: '#E0E0E5', true: '#ff4245' }}
+                  trackColor={{ false: '#E5E5EA', true: '#34C759' }}
                   thumbColor="#FFFFFF"
                 />
-              </View>
-
-              {/* Buttons */}
-              <View style={styles.buttonRow}>
-                <TouchableOpacity
-                  style={styles.cancelBtn}
-                  onPress={onClose}
-                  disabled={saving}
-                >
-                  <Text style={styles.cancelText}>cancel</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.saveBtn, saving && styles.saveBtnDisabled]}
-                  onPress={handleSave}
-                  disabled={saving}
-                >
-                  <Text style={styles.saveText}>
-                    {saving ? 'saving...' : 'save event'}
-                  </Text>
-                </TouchableOpacity>
               </View>
             </ScrollView>
           </TouchableOpacity>
@@ -561,26 +663,101 @@ const styles = StyleSheet.create({
   sheet: {
     width: '100%',
     maxHeight: '88%',
-    backgroundColor: '#f5f5f7',
-    borderRadius: 18,
+    backgroundColor: '#F6F4F0',
+    borderRadius: 20,
     padding: 20,
     shadowColor: '#000',
     shadowOpacity: 0.14,
     shadowOffset: { width: 0, height: 6 },
     shadowRadius: 20,
   },
+  modalHeaderBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  headerCancelBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E5EA',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerSaveBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#1C1C1E',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   modalTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '700',
-    color: Colors.text,
+    color: '#1C1C1E',
     fontFamily: 'System',
     textAlign: 'center',
-    marginBottom: 14,
+  },
+  quickFillWrap: {
+    marginBottom: 6,
+  },
+  quickFillBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#D6E6FF',
+    borderRadius: 12,
+    paddingLeft: 11,
+    paddingRight: 5,
+    paddingVertical: 5,
+    gap: 7,
+  },
+  quickFillSparkle: {
+    fontSize: 14,
+    color: '#007AFF',
+  },
+  quickFillInput: {
+    flex: 1,
+    fontSize: 13,
+    color: Colors.text,
+    fontFamily: 'System',
+    paddingVertical: 4,
+  },
+  quickFillBtn: {
+    backgroundColor: '#007AFF',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    minWidth: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickFillBtnDisabled: {
+    opacity: 0.45,
+  },
+  quickFillBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#FFFFFF',
+    fontFamily: 'System',
+  },
+  quickFilledHint: {
+    fontSize: 11,
+    color: '#007AFF',
+    fontFamily: 'System',
+    marginTop: 5,
+    marginLeft: 4,
   },
   fieldLabel: {
     fontSize: 11,
-    color: Colors.textSecondary,
+    color: '#6E6E73',
     fontFamily: 'System',
+    fontWeight: '600',
     marginBottom: 6,
     marginTop: 10,
   },
@@ -588,11 +765,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E5E5EA',
-    borderRadius: 10,
+    borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 11,
     fontSize: 14,
-    color: Colors.text,
+    color: '#1C1C1E',
     fontFamily: 'System',
   },
   textArea: {
@@ -606,19 +783,19 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E5E5EA',
-    borderRadius: 10,
+    borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   selectorButtonText: {
     fontSize: 14,
-    color: Colors.text,
+    color: '#1C1C1E',
     fontFamily: 'System',
     fontWeight: '600',
   },
   selectorChevron: {
     fontSize: 16,
-    color: Colors.textSecondary,
+    color: '#8E8E93',
   },
   miniCalContainer: {
     backgroundColor: '#FFFFFF',
@@ -638,19 +815,19 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#f5f5f7',
+    backgroundColor: '#F6F4F0',
     alignItems: 'center',
     justifyContent: 'center',
   },
   miniNavArrow: {
     fontSize: 18,
-    color: Colors.text,
+    color: '#1C1C1E',
     lineHeight: 20,
   },
   miniCalTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: Colors.text,
+    color: '#1C1C1E',
     fontFamily: 'System',
   },
   miniWeekRow: {
@@ -661,7 +838,7 @@ const styles = StyleSheet.create({
     width: '14.2857%',
     textAlign: 'center',
     fontSize: 10,
-    color: Colors.textSecondary,
+    color: '#8E8E93',
     fontFamily: 'System',
   },
   miniGrid: {
@@ -676,14 +853,14 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   miniCellToday: {
-    backgroundColor: '#EFEFF4',
+    backgroundColor: '#EAE6DF',
   },
   miniCellSelected: {
-    backgroundColor: '#ff4245',
+    backgroundColor: '#1C1C1E',
   },
   miniCellText: {
     fontSize: 12,
-    color: Colors.text,
+    color: '#1C1C1E',
     fontFamily: 'System',
   },
   miniCellTextSelected: {
@@ -723,11 +900,11 @@ const styles = StyleSheet.create({
     marginVertical: 2,
   },
   timeOptionSelected: {
-    backgroundColor: '#ff4245',
+    backgroundColor: '#1C1C1E',
   },
   timeOptionText: {
     fontSize: 15,
-    color: Colors.textSecondary,
+    color: '#6E6E73',
     fontFamily: 'System',
   },
   timeOptionTextSelected: {
@@ -737,7 +914,7 @@ const styles = StyleSheet.create({
   timeColon: {
     fontSize: 20,
     fontWeight: '700',
-    color: Colors.text,
+    color: '#1C1C1E',
     marginTop: 14,
   },
   notebookRow: {
@@ -757,8 +934,8 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   notebookChipSelected: {
-    borderColor: '#ff4245',
-    backgroundColor: '#FFF2F2',
+    borderColor: '#1C1C1E',
+    backgroundColor: '#1C1C1E',
   },
   notebookDot: {
     width: 10,
@@ -768,11 +945,11 @@ const styles = StyleSheet.create({
   notebookChipText: {
     fontSize: 12,
     fontFamily: 'System',
-    color: Colors.textSecondary,
+    color: '#6E6E73',
   },
   notebookChipTextSelected: {
-    color: '#ff4245',
-    fontWeight: '700',
+    color: '#FFFFFF',
+    fontWeight: '600',
   },
   reminderRow: {
     flexDirection: 'row',
@@ -782,19 +959,19 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 14,
     backgroundColor: '#FFFFFF',
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E5E5EA',
   },
   reminderTitle: {
     fontSize: 13,
-    fontWeight: '700',
-    color: Colors.text,
+    fontWeight: '600',
+    color: '#1C1C1E',
     fontFamily: 'System',
   },
   reminderSub: {
-    fontSize: 10,
-    color: Colors.textMuted,
+    fontSize: 11,
+    color: '#8E8E93',
     fontFamily: 'System',
     marginTop: 2,
   },
@@ -814,7 +991,7 @@ const styles = StyleSheet.create({
   },
   cancelText: {
     fontSize: 14,
-    color: Colors.textSecondary,
+    color: '#6E6E73',
     fontFamily: 'System',
     fontWeight: '600',
   },
@@ -822,7 +999,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 13,
     borderRadius: 24,
-    backgroundColor: '#ff4245',
+    backgroundColor: '#1C1C1E',
     alignItems: 'center',
   },
   saveBtnDisabled: {

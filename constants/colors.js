@@ -1,10 +1,10 @@
 // Aesthetic, warm, and cozy color palette inspired by Footnotes and EMMO
 export const Colors = {
   // Backgrounds & Paper Surfaces
-  background: '#f5f5f7',       
-  surface: '#f5f5f7',          // Crisp white card
-  surfaceWarm: '#f5f5f7',      // 
-  surfaceCard: '#f5f5f7',      // Diary card background
+  background: '#F6F4F0',       // Warm stone-white matching espresso/taupe ink
+  surface: '#F6F4F0',
+  surfaceWarm: '#F6F4F0',
+  surfaceCard: '#F6F4F0',
   
   // Primary Earth Tones
   primary: '#7b6960',          // Cozy taupe / chocolate brown
@@ -22,8 +22,8 @@ export const Colors = {
   textMuted: '#A69D93',        // Soft placeholder text
   
   // Borders & Outlines
-  border: '#f5f5f7',           // Delicate oat border
-  borderSubtle: '#e9e9e9',     // Very soft separator
+  border: '#F6F4F0',           // Seamless warm surface border
+  borderSubtle: '#EAE6DF',     // Warm subtle separator
   
   // Cozy Pastel Accents (for moods, highlights, calendar bubbles)
   moodYellow: '#FDE5B5',

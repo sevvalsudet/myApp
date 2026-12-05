@@ -5,6 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  Pressable,
   Alert,
   Image,
   Share,
@@ -229,9 +230,10 @@ export default function EntryDetailScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { flexGrow: 1 }]}
         showsVerticalScrollIndicator={false}
       >
+        <Pressable style={{ flex: 1 }} onPress={handleOpenEditor}>
         {/* Notebook label & Note Title */}
         <View style={styles.titleBlock}>
           <Text style={styles.notebookSubLabel}>
@@ -297,12 +299,14 @@ export default function EntryDetailScreen() {
                 </ScrollView>
               )}
 
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={handleOpenEditor}
-              >
-                <Text style={styles.bodyText}>{entry.content}</Text>
-              </TouchableOpacity>
+              {Boolean(entry.content && entry.content.trim()) && (
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={handleOpenEditor}
+                >
+                  <Text style={styles.bodyText}>{entry.content}</Text>
+                </TouchableOpacity>
+              )}
 
               {/* Playable Song Preview Card (15s preview on album cover) */}
               {entry.songOfTheDay ? (
@@ -355,6 +359,7 @@ export default function EntryDetailScreen() {
             <Text style={styles.addToNoteText}>add to note</Text>
           </TouchableOpacity>
         </View>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );

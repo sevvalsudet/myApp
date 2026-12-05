@@ -575,17 +575,35 @@ export default function JournalScreen() {
                       </ScrollView>
                     )}
 
-                    <TouchableOpacity
-                      activeOpacity={0.75}
-                      onPress={() => router.push(`/entry/${entry.id}`)}
-                    >
-                      {hasTitle && (
-                        <Text style={styles.noteTitle}>{entry.title}</Text>
-                      )}
-                      <Text style={styles.noteContent} numberOfLines={5}>
-                        {entry.content}
-                      </Text>
-                    </TouchableOpacity>
+                    {(hasTitle || Boolean(entry.content && entry.content.trim())) && (
+                      <TouchableOpacity
+                        activeOpacity={0.75}
+                        onPress={() => router.push(`/entry/${entry.id}`)}
+                      >
+                        {hasTitle && (
+                          <Text style={styles.noteTitle}>{entry.title}</Text>
+                        )}
+                        {Boolean(entry.content && entry.content.trim()) && (
+                          <Text style={styles.noteContent} numberOfLines={5}>
+                            {entry.content}
+                          </Text>
+                        )}
+                      </TouchableOpacity>
+                    )}
+
+                    {/* Quote Preview (if a quote was added to this note) */}
+                    {entry.quote ? (
+                      <TouchableOpacity
+                        style={styles.quoteBlock}
+                        activeOpacity={0.75}
+                        onPress={() => router.push(`/entry/${entry.id}`)}
+                      >
+                        <View style={styles.quoteBar} />
+                        <Text style={styles.quoteText} numberOfLines={3}>
+                          “{entry.quote}”
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
 
                     {/* Playable Song Preview Card (if a song was added to this note) */}
                     {entry.songOfTheDay ? (
@@ -641,14 +659,15 @@ export default function JournalScreen() {
         <TouchableOpacity
           style={styles.newNoteButton}
           activeOpacity={0.85}
-          onPress={() =>
+          onPress={() => {
+            const params = {};
+            if (selectedNotebookId) params.notebookId = String(selectedNotebookId);
+            if (selectedDateKey) params.calendarDate = selectedDateKey;
             router.push({
               pathname: '/entry/create',
-              params: selectedNotebookId
-                ? { notebookId: String(selectedNotebookId) }
-                : {},
-            })
-          }
+              params,
+            });
+          }}
         >
           <Feather name="edit-2" size={16} color="#FAF7F0" />
           <Text style={styles.newNoteText}>new note</Text>
@@ -981,6 +1000,26 @@ const styles = StyleSheet.create({
     color: JOURNAL_TEXT,
     lineHeight: 22,
     fontFamily: 'Courier',
+  },
+  quoteBlock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 10,
+  },
+  quoteBar: {
+    width: 2.5,
+    alignSelf: 'stretch',
+    borderRadius: 2,
+    backgroundColor: '#C7BEB0',
+  },
+  quoteText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 20,
+    color: '#5C5248',
+    fontFamily: 'Courier',
+    fontStyle: 'italic',
   },
   entryActionsRow: {
     flexDirection: 'row',
