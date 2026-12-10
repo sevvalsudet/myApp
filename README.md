@@ -22,7 +22,7 @@ Planory connects both workflows in one place:
 - Photos, music previews, movie posters, and exportable image cards make it easy to save and share daily memories.
 
 ### Target User Group
-Planory is built for university students and young adults who want a private, local-first app to track daily schedules and routines alongside personal notes and media memories.
+Planory is built for busy young adults (ages 18 to 35), digital journaling and culture lovers, and anyone looking for a calmer alternative to rigid task apps who wants to organize daily routines while capturing personal moments, songs, movies, and photos in one private space.
 
 ## 3. Technologies Used
 

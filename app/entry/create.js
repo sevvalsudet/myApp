@@ -318,7 +318,7 @@ export default function CreateEntryScreen() {
     if (photos.length >= MAX_PHOTOS) {
       Alert.alert(
         'Photo Limit',
-        `You can attach up to ${MAX_PHOTOS} photos to a fragment.`
+        `You can attach up to ${MAX_PHOTOS} photos to an entry.`
       );
       return;
     }
@@ -329,7 +329,7 @@ export default function CreateEntryScreen() {
       if (status !== 'granted') {
         Alert.alert(
           'Permission Needed',
-          'Please allow photo gallery access to attach pictures to your fragments.',
+          'Please allow photo gallery access to attach pictures to your entries.',
           [{ text: 'OK' }]
         );
         return;

@@ -8,10 +8,9 @@ const db = SQLite.openDatabaseSync('fragments.db');
 
 // Default notebooks to seed on first run
 const DEFAULT_NOTEBOOKS = [
-  { name: 'daily things', coverColor: '#E6DCBF', type: 'journal', coverDesign: 'minimal' },
-  { name: 'little moments', coverColor: '#DCE6DC', type: 'journal', coverDesign: 'lined' },
-  { name: 'travel notes', coverColor: '#CFDBEC', type: 'journal', coverDesign: 'frame' },
-  { name: 'daily planner', coverColor: '#E8D2C2', type: 'planner', coverDesign: 'grid' },
+  { name: 'daily journal', coverColor: '#E8C2BC', type: 'journal', coverDesign: 'classic' },
+  { name: 'school planner', coverColor: '#9A3E46', type: 'planner', coverDesign: 'spiral' },
+  { name: 'work planner', coverColor: '#2C2C2E', type: 'planner', coverDesign: 'tabbed' },
 ];
 
 /**

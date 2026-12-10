@@ -64,7 +64,7 @@ export default function CalendarDateScreen() {
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>{formattedDate}</Text>
           <Text style={styles.headerSub}>
-            {entries.length} {entries.length === 1 ? 'fragment' : 'fragments'}
+            {entries.length} {entries.length === 1 ? 'note' : 'notes'}
           </Text>
         </View>
         <TouchableOpacity
@@ -88,7 +88,7 @@ export default function CalendarDateScreen() {
       >
         {entries.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>no fragments on this day</Text>
+            <Text style={styles.emptyText}>no notes on this day</Text>
             <Text style={styles.emptySubText}>
               tap + to write something
             </Text>

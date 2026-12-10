@@ -514,7 +514,7 @@ export default function JournalShareModal({
             <View />
           )}
           <Text style={[styles.editorialMeta, { color: paperMuted }]}>
-            {entry?.notebookName || 'fragments'}
+            {entry?.notebookName || 'planory'}
           </Text>
         </View>
 

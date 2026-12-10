@@ -350,10 +350,15 @@ export default function PlannerScreen() {
             activeOpacity={0.75}
           >
             <View style={styles.eventMetaRow}>
-              <Text style={styles.eventTimeText}>
-                {showDate ? `${formatRelativeEventDate(ev.date)} · ` : ''}
-                {ev.time}
-              </Text>
+              {(showDate || Boolean(ev.time)) && (
+                <Text style={styles.eventTimeText}>
+                  {showDate && ev.time
+                    ? `${formatRelativeEventDate(ev.date)} · ${ev.time}`
+                    : showDate
+                    ? formatRelativeEventDate(ev.date)
+                    : ev.time}
+                </Text>
+              )}
               {ev.repeat && ev.repeat !== 'none' && (
                 <>
                   <Feather name="repeat" size={10} color={Colors.textMuted} />
@@ -366,7 +371,11 @@ export default function PlannerScreen() {
                 <Feather name="bell" size={11} color={Colors.textMuted} />
               )}
               {ev.notebookName ? (
-                <Text style={styles.nbChipText}>· {ev.notebookName}</Text>
+                <Text style={styles.nbChipText}>
+                  {showDate || ev.time || (ev.repeat && ev.repeat !== 'none') || ev.reminder
+                    ? `· ${ev.notebookName}`
+                    : ev.notebookName}
+                </Text>
               ) : null}
             </View>
 

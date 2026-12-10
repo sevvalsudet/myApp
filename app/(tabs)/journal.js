@@ -488,7 +488,7 @@ export default function JournalScreen() {
                 ? 'No Matching Notes'
                 : selectedDateKey
                 ? 'No Notes on This Day'
-                : 'No Fragments Yet'
+                : 'No Notes Yet'
             }
             description={
               searchQuery.trim()

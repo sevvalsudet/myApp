@@ -387,10 +387,15 @@ export default function HomeScreen() {
               {ev.title}
             </Text>
             <View style={styles.eventMetaRow}>
-              <Text style={styles.eventTime}>
-                {showDate ? `${formatRelativeEventDate(ev.date, todayDate)} · ` : ''}
-                {ev.time}
-              </Text>
+              {(showDate || Boolean(ev.time)) && (
+                <Text style={styles.eventTime}>
+                  {showDate && ev.time
+                    ? `${formatRelativeEventDate(ev.date, todayDate)} · ${ev.time}`
+                    : showDate
+                    ? formatRelativeEventDate(ev.date, todayDate)
+                    : ev.time}
+                </Text>
+              )}
               {ev.repeat && ev.repeat !== 'none' && (
                 <>
                   <Feather name="repeat" size={10} color={Colors.textMuted} />
@@ -403,7 +408,11 @@ export default function HomeScreen() {
                 <Feather name="bell" size={10} color={Colors.textMuted} />
               )}
               {ev.notebookName ? (
-                <Text style={styles.eventNotebook}>· {ev.notebookName}</Text>
+                <Text style={styles.eventNotebook}>
+                  {showDate || ev.time || (ev.repeat && ev.repeat !== 'none') || ev.reminder
+                    ? `· ${ev.notebookName}`
+                    : ev.notebookName}
+                </Text>
               ) : null}
             </View>
           </TouchableOpacity>
@@ -644,7 +653,7 @@ export default function HomeScreen() {
           {recentEntries.length === 0 ? (
             <View style={styles.emptyCard}>
               <Text style={styles.emptyText}>
-                no journal entries yet — write your first fragment
+                no journal entries yet · write your first note
               </Text>
             </View>
           ) : (

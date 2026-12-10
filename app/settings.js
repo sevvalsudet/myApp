@@ -28,15 +28,15 @@ const INFO_DOCS = {
   privacy: {
     title: 'Privacy Policy',
     body: [
-      'Your memories belong only to you. All journal entries, photos, notebooks, and planner events in Fragments are stored locally on your device in an on-device SQLite database.',
-      'Fragments does not require an account, does not sell or share personal data, and does not sync your private notes to external servers.',
+      'Your memories belong only to you. All journal entries, photos, notebooks, and planner events in Planory are stored locally on your device in an on-device SQLite database.',
+      'Planory does not require an account, does not sell or share personal data, and does not sync your private notes to external servers.',
       'When you explicitly tap a Gemini AI feature (such as prompt suggestions, care check-ins, or energy rebalancing), only the minimal text needed for that request is sent to the Gemini API with server-side storage disabled (store: false). You can turn AI features off anytime from Settings.',
     ],
   },
   terms: {
     title: 'Terms of Use',
     body: [
-      'Fragments is a personal journaling and daily planning companion designed for everyday reflection and organization.',
+      'Planory is a personal journaling and daily planning companion designed for everyday reflection and organization.',
       'You retain full ownership of all text, photos, and plans created in the app. Because data is stored locally on your device, please keep device backups enabled so you never lose your entries.',
       'AI-generated prompts and schedule suggestions are provided for creative inspiration and convenience and should not be treated as medical or professional advice.',
     ],
@@ -44,10 +44,10 @@ const INFO_DOCS = {
   contact: {
     title: 'Contact Us',
     body: [
-      'Have a question, idea, or feedback for Fragments? We would love to hear from you.',
-      'Email: hello@fragmentsapp.io\nInstagram: @fragments.journal\nResponse time: usually within 24–48 hours.',
+      'Have a question, idea, or feedback for Planory? We would love to hear from you.',
+      'Email: hello@planory.app\nInstagram: @planory.app\nResponse time: usually within 24–48 hours.',
     ],
-    email: 'hello@fragmentsapp.io',
+    email: 'hello@planory.app',
   },
 };
 
@@ -310,7 +310,7 @@ export default function SettingsScreen() {
                 style={styles.emailActionBtn}
                 activeOpacity={0.8}
                 onPress={() => {
-                  Linking.openURL(`mailto:${activeDoc.email}?subject=Fragments%20Feedback`).catch(
+                  Linking.openURL(`mailto:${activeDoc.email}?subject=Planory%20Feedback`).catch(
                     () => {}
                   );
                 }}

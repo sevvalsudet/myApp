@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -33,7 +33,77 @@ import {
 } from '../utils/notificationUtils';
 
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
-const MINUTES = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0'));
+const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
+const WHEEL_ITEM_HEIGHT = 40;
+
+/**
+ * Apple Reminders-style single column wheel picker.
+ */
+function WheelColumn({ items, selectedValue, onSelect }) {
+  const scrollRef = useRef(null);
+  const selectedIndex = Math.max(0, items.indexOf(selectedValue));
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      scrollRef.current?.scrollTo({
+        y: selectedIndex * WHEEL_ITEM_HEIGHT,
+        animated: false,
+      });
+    }, 30);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const handleMomentumEnd = (e) => {
+    const offsetY = e.nativeEvent.contentOffset.y;
+    const idx = Math.round(offsetY / WHEEL_ITEM_HEIGHT);
+    const clamped = Math.max(0, Math.min(items.length - 1, idx));
+    if (items[clamped] !== selectedValue) {
+      onSelect(items[clamped]);
+    }
+  };
+
+  const handlePressItem = (item, idx) => {
+    onSelect(item);
+    scrollRef.current?.scrollTo({
+      y: idx * WHEEL_ITEM_HEIGHT,
+      animated: true,
+    });
+  };
+
+  return (
+    <ScrollView
+      ref={scrollRef}
+      style={styles.wheelCol}
+      contentContainerStyle={styles.wheelColContent}
+      showsVerticalScrollIndicator={false}
+      nestedScrollEnabled
+      snapToInterval={WHEEL_ITEM_HEIGHT}
+      decelerationRate="fast"
+      onMomentumScrollEnd={handleMomentumEnd}
+    >
+      {items.map((item, idx) => {
+        const isSel = item === selectedValue;
+        return (
+          <TouchableOpacity
+            key={item}
+            style={styles.wheelItem}
+            activeOpacity={0.7}
+            onPress={() => handlePressItem(item, idx)}
+          >
+            <Text
+              style={[
+                styles.wheelItemText,
+                isSel && styles.wheelItemTextSelected,
+              ]}
+            >
+              {item}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </ScrollView>
+  );
+}
 
 /**
  * Reusable modal for creating or editing a Planner Event.
@@ -53,6 +123,7 @@ export default function EventFormModal({
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [date, setDate] = useState(todayKey);
+  const [hasTime, setHasTime] = useState(false);
   const [time, setTime] = useState('09:00');
   const [repeat, setRepeat] = useState('none');
   const [reminder, setReminder] = useState(false);
@@ -91,10 +162,12 @@ export default function EventFormModal({
     }
 
     if (initialEvent) {
+      const existingTime = (initialEvent.time || '').trim();
       setTitle(initialEvent.title || '');
       setDescription(initialEvent.description || '');
       setDate(initialEvent.date || todayKey);
-      setTime(initialEvent.time || '09:00');
+      setHasTime(Boolean(existingTime));
+      setTime(existingTime || '09:00');
       setRepeat(initialEvent.repeat || 'none');
       setReminder(Boolean(initialEvent.reminder));
       setSelectedNotebookId(
@@ -108,6 +181,7 @@ export default function EventFormModal({
       setTitle('');
       setDescription('');
       setDate(defaultDate || todayKey);
+      setHasTime(false);
       setTime('09:00');
       setRepeat('none');
       setReminder(false);
@@ -128,7 +202,9 @@ export default function EventFormModal({
 
   const [selectedHour, selectedMinute] = useMemo(() => {
     const parts = (time || '09:00').split(':');
-    return [parts[0] || '09', parts[1] || '00'];
+    const hr = (parts[0] || '09').padStart(2, '0');
+    const mn = (parts[1] || '00').padStart(2, '0');
+    return [HOURS.includes(hr) ? hr : '09', MINUTES.includes(mn) ? mn : '00'];
   }, [time]);
 
   const formattedDateDisplay = useMemo(() => {
@@ -183,7 +259,10 @@ export default function EventFormModal({
             setPickerMonth(m - 1);
           }
         }
-        if (parsed.time) setTime(parsed.time);
+        if (parsed.time) {
+          setHasTime(true);
+          setTime(parsed.time);
+        }
         if (parsed.repeat) setRepeat(parsed.repeat);
         // Automatically enable reminder notification as requested
         if (parsed.reminder !== false) {
@@ -202,12 +281,24 @@ export default function EventFormModal({
     }
   };
 
+  const handleToggleTime = (nextVal) => {
+    setHasTime(nextVal);
+    if (nextVal) {
+      setShowTimePicker(true);
+      setShowDatePicker(false);
+    } else {
+      setShowTimePicker(false);
+    }
+  };
+
   const handleSave = async () => {
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
       Alert.alert('Missing Title', 'Please enter a title for this event.');
       return;
     }
+
+    const finalTime = hasTime ? time : '';
 
     setSaving(true);
     try {
@@ -221,7 +312,7 @@ export default function EventFormModal({
           title: trimmedTitle,
           description: description.trim(),
           date,
-          time,
+          time: finalTime || '09:00',
         });
       }
 
@@ -229,7 +320,7 @@ export default function EventFormModal({
         title: trimmedTitle,
         description: description.trim(),
         date,
-        time,
+        time: finalTime,
         repeat,
         reminder: reminder ? 1 : 0,
         notificationId: newNotificationId,
@@ -354,7 +445,7 @@ export default function EventFormModal({
               )}
 
               {/* Title */}
-              <Text style={styles.fieldLabel}>title *</Text>
+              <Text style={styles.fieldLabel}>title</Text>
               <TextInput
                 style={styles.input}
                 placeholder="event title..."
@@ -386,12 +477,19 @@ export default function EventFormModal({
                 }}
                 activeOpacity={0.75}
               >
-                <Text style={styles.selectorButtonText}>
-                  {formattedDateDisplay}
-                </Text>
-                <Text style={styles.selectorChevron}>
-                  {showDatePicker ? '⌃' : '⌄'}
-                </Text>
+                <View style={styles.selectorLeft}>
+                  <View style={[styles.rowIconBadge, styles.dateIconBadge]}>
+                    <Feather name="calendar" size={14} color="#D9453B" />
+                  </View>
+                  <Text style={styles.selectorButtonText}>
+                    {formattedDateDisplay}
+                  </Text>
+                </View>
+                <Feather
+                  name={showDatePicker ? 'chevron-up' : 'chevron-down'}
+                  size={16}
+                  color="#8E8E93"
+                />
               </TouchableOpacity>
 
               {showDatePicker && (
@@ -444,14 +542,15 @@ export default function EventFormModal({
                             cell.isToday && !isSel && styles.miniCellToday,
                             isSel && styles.miniCellSelected,
                           ]}
+                          activeOpacity={0.7}
                           onPress={() => {
                             setDate(cell.dateKey);
-                            setShowDatePicker(false);
                           }}
                         >
                           <Text
                             style={[
                               styles.miniCellText,
+                              cell.isToday && !isSel && styles.miniCellTodayText,
                               isSel && styles.miniCellTextSelected,
                             ]}
                           >
@@ -461,94 +560,95 @@ export default function EventFormModal({
                       );
                     })}
                   </View>
-                </View>
-              )}
 
-              {/* Time Picker Button + Scrollable Hour/Minute Wheel */}
-              <Text style={styles.fieldLabel}>time</Text>
-              <TouchableOpacity
-                style={styles.selectorButton}
-                onPress={() => {
-                  setShowTimePicker((prev) => !prev);
-                  setShowDatePicker(false);
-                }}
-                activeOpacity={0.75}
-              >
-                <Text style={styles.selectorButtonText}>{time}</Text>
-                <Text style={styles.selectorChevron}>
-                  {showTimePicker ? '⌃' : '⌄'}
-                </Text>
-              </TouchableOpacity>
-
-              {showTimePicker && (
-                <View style={styles.timePickerContainer}>
-                  <View style={styles.timeColumnWrapper}>
-                    <Text style={styles.timeColLabel}>hour</Text>
-                    <ScrollView
-                      style={styles.timeScrollCol}
-                      nestedScrollEnabled
-                      showsVerticalScrollIndicator={false}
+                  <View style={styles.pickerFooterRow}>
+                    <Text style={styles.pickerFooterSummary}>
+                      {formattedDateDisplay}
+                    </Text>
+                    <TouchableOpacity
+                      style={styles.pickerDoneBtn}
+                      onPress={() => setShowDatePicker(false)}
+                      activeOpacity={0.75}
                     >
-                      {HOURS.map((hr) => {
-                        const isSel = selectedHour === hr;
-                        return (
-                          <TouchableOpacity
-                            key={hr}
-                            style={[
-                              styles.timeOption,
-                              isSel && styles.timeOptionSelected,
-                            ]}
-                            onPress={() => setTime(`${hr}:${selectedMinute}`)}
-                          >
-                            <Text
-                              style={[
-                                styles.timeOptionText,
-                                isSel && styles.timeOptionTextSelected,
-                              ]}
-                            >
-                              {hr}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </ScrollView>
-                  </View>
-
-                  <Text style={styles.timeColon}>:</Text>
-
-                  <View style={styles.timeColumnWrapper}>
-                    <Text style={styles.timeColLabel}>minute</Text>
-                    <ScrollView
-                      style={styles.timeScrollCol}
-                      nestedScrollEnabled
-                      showsVerticalScrollIndicator={false}
-                    >
-                      {MINUTES.map((mn) => {
-                        const isSel = selectedMinute === mn;
-                        return (
-                          <TouchableOpacity
-                            key={mn}
-                            style={[
-                              styles.timeOption,
-                              isSel && styles.timeOptionSelected,
-                            ]}
-                            onPress={() => setTime(`${selectedHour}:${mn}`)}
-                          >
-                            <Text
-                              style={[
-                                styles.timeOptionText,
-                                isSel && styles.timeOptionTextSelected,
-                              ]}
-                            >
-                              {mn}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </ScrollView>
+                      <Text style={styles.pickerDoneText}>Done</Text>
+                    </TouchableOpacity>
                   </View>
                 </View>
               )}
+
+              {/* Optional Time Row + Apple Reminders-Style Wheel Picker */}
+              <Text style={styles.fieldLabel}>time (optional)</Text>
+              <View style={styles.timeCard}>
+                <View style={styles.timeHeaderRow}>
+                  <TouchableOpacity
+                    style={styles.timeHeaderLeft}
+                    activeOpacity={0.7}
+                    onPress={() => {
+                      if (!hasTime) {
+                        handleToggleTime(true);
+                      } else {
+                        setShowTimePicker((prev) => !prev);
+                        setShowDatePicker(false);
+                      }
+                    }}
+                  >
+                    <View style={[styles.rowIconBadge, styles.timeIconBadge]}>
+                      <Feather name="clock" size={14} color="#007AFF" />
+                    </View>
+                    <View>
+                      <Text style={styles.timeRowTitle}>Time</Text>
+                      {hasTime ? (
+                        <Text style={styles.timeRowValue}>{time}</Text>
+                      ) : (
+                        <Text style={styles.timeRowPlaceholder}>optional</Text>
+                      )}
+                    </View>
+                  </TouchableOpacity>
+
+                  <Switch
+                    value={hasTime}
+                    onValueChange={handleToggleTime}
+                    trackColor={{ false: '#E5E5EA', true: '#34C759' }}
+                    thumbColor="#FFFFFF"
+                  />
+                </View>
+
+                {hasTime && showTimePicker && (
+                  <View style={styles.wheelSection}>
+                    <View style={styles.wheelDivider} />
+                    <View style={styles.wheelDrum}>
+                      {/* Centered iOS selection highlight pill */}
+                      <View
+                        style={styles.wheelSelectionBand}
+                        pointerEvents="none"
+                      />
+                      <WheelColumn
+                        items={HOURS}
+                        selectedValue={selectedHour}
+                        onSelect={(hr) => setTime(`${hr}:${selectedMinute}`)}
+                      />
+                      <Text style={styles.wheelColon}>:</Text>
+                      <WheelColumn
+                        items={MINUTES}
+                        selectedValue={selectedMinute}
+                        onSelect={(mn) => setTime(`${selectedHour}:${mn}`)}
+                      />
+                    </View>
+                    <View style={styles.pickerFooterRow}>
+                      <Text style={styles.pickerFooterSummary}>
+                        Selected · {selectedHour}:{selectedMinute}
+                      </Text>
+                      <TouchableOpacity
+                        style={styles.pickerDoneBtn}
+                        onPress={() => setShowTimePicker(false)}
+                        activeOpacity={0.75}
+                      >
+                        <Text style={styles.pickerDoneText}>Done</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
+              </View>
 
               {/* Repeat (Yinele) Selection */}
               <Text style={styles.fieldLabel}>repeat</Text>
@@ -631,7 +731,9 @@ export default function EventFormModal({
                 <View>
                   <Text style={styles.reminderTitle}>reminder notification</Text>
                   <Text style={styles.reminderSub}>
-                    notify at scheduled date & time
+                    {hasTime
+                      ? 'notify at scheduled date & time'
+                      : 'notify at 09:00 on scheduled date'}
                   </Text>
                 </View>
                 <Switch
@@ -784,18 +886,32 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E5E5EA',
     borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  selectorLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  rowIconBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dateIconBadge: {
+    backgroundColor: '#FDECEC',
+  },
+  timeIconBadge: {
+    backgroundColor: '#EBF4FF',
   },
   selectorButtonText: {
     fontSize: 14,
     color: '#1C1C1E',
     fontFamily: 'System',
     fontWeight: '600',
-  },
-  selectorChevron: {
-    fontSize: 16,
-    color: '#8E8E93',
   },
   miniCalContainer: {
     backgroundColor: '#FFFFFF',
@@ -847,19 +963,23 @@ const styles = StyleSheet.create({
   },
   miniCell: {
     width: '14.2857%',
-    height: 32,
+    height: 34,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 16,
+    borderRadius: 17,
   },
   miniCellToday: {
-    backgroundColor: '#EAE6DF',
+    backgroundColor: '#FDECEC',
+  },
+  miniCellTodayText: {
+    color: '#D9453B',
+    fontWeight: '700',
   },
   miniCellSelected: {
     backgroundColor: '#1C1C1E',
   },
   miniCellText: {
-    fontSize: 12,
+    fontSize: 13,
     color: '#1C1C1E',
     fontFamily: 'System',
   },
@@ -867,55 +987,126 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
   },
-  timePickerContainer: {
+  pickerFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#E5E5EA',
+  },
+  pickerFooterSummary: {
+    fontSize: 12,
+    color: '#6E6E73',
+    fontFamily: 'System',
+    fontWeight: '500',
+  },
+  pickerDoneBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: '#F2F2F7',
+  },
+  pickerDoneText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#007AFF',
+    fontFamily: 'System',
+  },
+  timeCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E5EA',
+    overflow: 'hidden',
+  },
+  timeHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  timeHeaderLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  timeRowTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1C1C1E',
+    fontFamily: 'System',
+  },
+  timeRowValue: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#007AFF',
+    fontFamily: 'System',
+    marginTop: 1,
+  },
+  timeRowPlaceholder: {
+    fontSize: 11,
+    color: '#8E8E93',
+    fontFamily: 'System',
+    marginTop: 1,
+  },
+  wheelSection: {
+    paddingHorizontal: 14,
+    paddingBottom: 12,
+  },
+  wheelDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: '#E5E5EA',
+    marginBottom: 10,
+  },
+  wheelDrum: {
+    height: WHEEL_ITEM_HEIGHT * 3,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 12,
-    marginTop: 8,
-    borderWidth: 1,
-    borderColor: '#E5E5EA',
-    gap: 12,
+    position: 'relative',
   },
-  timeColumnWrapper: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  timeColLabel: {
-    fontSize: 10,
-    color: Colors.textMuted,
-    fontFamily: 'System',
-    marginBottom: 6,
-  },
-  timeScrollCol: {
-    height: 140,
-    width: '100%',
-  },
-  timeOption: {
-    paddingVertical: 8,
-    alignItems: 'center',
+  wheelSelectionBand: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    top: WHEEL_ITEM_HEIGHT,
+    height: WHEEL_ITEM_HEIGHT,
+    backgroundColor: '#F2F2F7',
     borderRadius: 10,
-    marginVertical: 2,
   },
-  timeOptionSelected: {
-    backgroundColor: '#1C1C1E',
+  wheelCol: {
+    width: 84,
+    height: WHEEL_ITEM_HEIGHT * 3,
   },
-  timeOptionText: {
-    fontSize: 15,
-    color: '#6E6E73',
+  wheelColContent: {
+    paddingVertical: WHEEL_ITEM_HEIGHT,
+  },
+  wheelItem: {
+    height: WHEEL_ITEM_HEIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  wheelItemText: {
+    fontSize: 17,
+    color: '#AEAEB2',
     fontFamily: 'System',
+    fontWeight: '400',
   },
-  timeOptionTextSelected: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  timeColon: {
-    fontSize: 20,
-    fontWeight: '700',
+  wheelItemTextSelected: {
+    fontSize: 21,
     color: '#1C1C1E',
-    marginTop: 14,
+    fontWeight: '600',
+  },
+  wheelColon: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#1C1C1E',
+    marginHorizontal: 6,
+    marginBottom: 2,
   },
   notebookRow: {
     marginTop: 2,
