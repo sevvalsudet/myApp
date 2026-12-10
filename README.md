@@ -55,36 +55,26 @@ Most productivity and reflection apps force users into one of two extremes:
 ## 4. Implemented Features
 
 ### Personal Journaling & Rich Media
-- **Timeline Journal**: Warm cream paper aesthetic with a horizontal 14-day date strip, entry indicator dots, live keyword search, sort order toggle, and notebook filtering.
-- **Backdated Entries**: Select any past date from the date strip or full-screen calendar archive to write entries directly on that date.
-- **Multi-Photo Attachments**: Attach up to 5 photos per note stored permanently in the device's document directory; automatic adaptive sizing (single photo vs. multi-photo horizontal strip).
-- **Live Music Search & 10s Preview**: Search tracks via iTunes API, attach album cover art, and play a 10-second preview directly on the card.
-- **Live Movie & Series Search**: Search films and TV shows via TMDB API and display 2:3 poster cards.
-- **Quotes & Media-Only Entries**: Add styled italic quotes with live preview before saving; entries can be saved with media alone (no text required).
-- **Reading & Quick-Edit Flow**: Tap any note in Journal to open reading mode; tap anywhere on the reading canvas to enter edit mode.
-- **Full-Screen Calendar Archive Grid**: Switch between `All` (7-column monthly grid showing photos or content-type icons), `Movie` (3-column poster archive), and `Music` (4-column album archive).
+- **Timeline Journal**: Date-grouped journal feed with a 14-day date strip, keyword search, sorting, notebook filtering, and backdated entry support.
+- **Multi-Photo Attachments**: Attach up to 5 locally persisted photos per entry.
+- **Music, Movies & Quotes**: Search songs via iTunes API with 10-second audio previews, search movies/series via TMDB API with poster cards, and attach styled quotes (media-only entries supported).
+- **Reading & Quick-Edit Flow**: Tap any note to read and tap the content area to edit directly.
+- **Calendar Archive Grid**: Full-screen archive with `All`, `Movie`, and `Music` views.
 
 ### Planner & Routines
-- **Interactive Monthly Calendar**: Apple Calendar-inspired layout with a red circle for today, dark charcoal for the selected day, subtle red dots for pending days, and **green dots** when all events on a day are completed.
-- **Relative Date Formatting**: Nearby dates automatically display as `Today`, `Tomorrow`, `In 2 days`, or `Yesterday`.
-- **iPhone Reminders-Style Repeating Routines**: Supports `Never`, `Daily`, `Weekdays`, `Weekly`, and `Monthly`. Completing a repeating event marks today's instance done and automatically creates the next occurrence.
-- **Collapsible Completed Drawer**: Active upcoming events stay clean while all completed events (today and past) collapse neatly under `completed (X)`.
-- **Swipe-to-Delete with Undo**: Swipe left on any event to delete with a 4-second Undo toast.
-- **Local Notifications**: Schedule and cancel reminder alerts per event.
+- **Interactive Monthly Calendar**: Highlights today, selected days, pending event days, and fully completed days.
+- **Relative Dates & Repeating Routines**: Human-friendly date labels (`Today`, `Tomorrow`, `Yesterday`) and recurring schedules (`Daily`, `Weekdays`, `Weekly`, `Monthly`) that automatically create the next occurrence upon completion.
+- **Completed Drawer & Notifications**: Collapsible completed events section, swipe-to-delete with Undo, and scheduled local reminders.
 
 ### Gemini AI Companion
-- **Context-Aware Daily Journal Prompts (`✦ prompt me`)**: Generates a tailored reflection question using today's planner events, falling back to attached music/movies or time-of-day reflection, with one-tap refresh that avoids repeating previous questions.
-- **Natural-Language Quick Add (`✦ fill`)**: Type a sentence like *"Her hafta içi 08:30 vitamin iç"* or *"Tomorrow 15:00 dentist"* inside the event form to auto-fill title, date, time, repeat schedule, and automatically enable reminder notifications.
-- **Energy-Aware Day Rebalancer (`✦ Balance Today`)**: Choose `Low energy`, `Balanced`, or `Energized` to get supportive one-tap suggestions to postpone tasks to tomorrow or lighten them into 10-minute mini versions.
-- **Journal + Planner Care Suggestion (`✦ care`)**: On the Home screen, Gemini reads recent journal fragments and schedule density to suggest a personalized self-care pause that can be added to Planner in one tap.
+- **Context-Aware Journal Prompts**: Generates personalized writing questions based on today's events, attached media, or time of day, with non-repeating refresh.
+- **Natural-Language Quick Add**: Parses plain text into structured event fields (title, date, time, repeat, and reminder).
+- **Energy-Aware Day Rebalancer**: Suggests postponing or lightening today's tasks based on the user's selected energy level.
+- **Care Suggestions**: Combines recent journal notes and schedule density to recommend a self-care break that can be added to the planner in one tap.
 
-### Social Share Card Studio
-- **4 Swipeable Image Templates**: Transform any journal entry into shareable **`polaroid`**, **`collage`**, **`photostrip`**, or **`paper note`** cards.
-- **Customise & Export**: Toggle date, location, and text visibility, switch frame tones (`White`, `Cream`, `Charcoal`), and export via **Save to Image** (device Photos gallery), **Share Image** (Instagram Stories, WhatsApp, AirDrop), or **Share Text Only**.
-
-### Notebooks & Settings
-- **Journal & Planner Notebooks**: Create, customize (cover color + realistic cover designs), filter, edit, and safely delete notebooks with automatic entry/event reassignment.
-- **Settings Screen**: Personalize your name for the Home screen greeting, toggle Gemini AI features on/off, select AI response language (`Auto`, `Türkçe`, `English`), and view Privacy Policy, Terms of Use, and Contact Us.
+### Social Share Studio, Notebooks & Settings
+- **Shareable Story Cards**: Convert any journal entry into customizable `polaroid`, `collage`, `photostrip`, or `paper note` cards and export via **Save to Image** or native sharing.
+- **Notebooks & Settings**: Create and customize Journal/Planner notebooks, personalize the home greeting name, configure AI language/visibility, and access Privacy Policy, Terms of Use, and Contact info.
 
 ---
 
@@ -92,14 +82,14 @@ Most productivity and reflection apps force users into one of two extremes:
 
 | Screen | Route | Purpose |
 | :--- | :--- | :--- |
-| **Home** | `app/(tabs)/index.js` | Personalized typewriter greeting, single-line daily summary (`plans left · notes today`), `✦ care` AI check-in, today's plans (up to 4), and horizontal Journal-styled memory cards. |
-| **Journal** | `app/(tabs)/journal.js` | Warm cream timeline of entries, notebook picker modal, 14-day date strip, keyword search, archive grid trigger, and share studio trigger. |
-| **Planner** | `app/(tabs)/planner.js` | Monthly calendar with red/green status dots, planner notebook switcher, `✦` energy rebalancer, selected-day events, upcoming events, and collapsible completed drawer. |
-| **Notebooks** | `app/(tabs)/notebooks.js` | Shelf-style gallery of Journal and Planner notebooks with realistic covers and creation/editing modal. |
-| **Create / Edit Entry** | `app/entry/create.js` | Distraction-free writing screen with transparent title input, Gemini `✦ prompt me` card, multi-photo picker, live iTunes music & TMDB movie search, and quote drawer. |
-| **Entry Detail** | `app/entry/[id].js` | Seamless reading mode with playable 10s song preview, movie poster, multi-photo strip, tap-anywhere-to-edit, and share card studio trigger. |
-| **Notebook Detail** | `app/notebook/[id].js` | Scoped view displaying all entries or planner events belonging to a specific notebook. |
-| **Settings** | `app/settings.js` | Profile name for daily greeting, Gemini AI toggle & language selector, Privacy Policy, Terms of Use, and Contact Us. |
+| **Home** | `app/(tabs)/index.js` | Daily greeting, plan/note summary, AI care check-in, today's plans, and recent journal cards. |
+| **Journal** | `app/(tabs)/journal.js` | Journal timeline with date strip, notebook filter, keyword search, archive grid, and card sharing. |
+| **Planner** | `app/(tabs)/planner.js` | Monthly calendar, planner switcher, AI energy rebalancer, upcoming events, and completed drawer. |
+| **Notebooks** | `app/(tabs)/notebooks.js` | Shelf view of Journal and Planner notebooks with creation and customization controls. |
+| **Create / Edit Entry** | `app/entry/create.js` | Note editor with AI writing prompts, multi-photo picker, music/movie search, and quotes. |
+| **Entry Detail** | `app/entry/[id].js` | Reading view with audio preview, media cards, tap-to-edit, and share studio access. |
+| **Notebook Detail** | `app/notebook/[id].js` | Scoped list of journal entries or planner events inside a selected notebook. |
+| **Settings** | `app/settings.js` | User name personalization, Gemini AI preferences (toggle & language), and legal/support info. |
 
 ---
 
@@ -229,12 +219,10 @@ myApp/
 │       └── [date].js                    # Date-specific detail route
 ├── components/                          # Reusable UI components & modals
 │   ├── BottomFadeOverlay.js             # Native LinearGradient fade above bottom tab bar
-│   ├── CustomButton.js                  # Reusable styled button
 │   ├── EmptyState.js                    # Minimal empty state placeholder
 │   ├── EnergyRebalanceModal.js          # Gemini energy-aware day rebalancing modal
 │   ├── EventFormModal.js                # Event create/edit modal with AI Quick Fill & Repeat
 │   ├── JournalArchiveGridModal.js       # Full-screen All / Movie (3-col) / Music (4-col) grid
-│   ├── JournalCard.js                   # Reusable journal card component
 │   ├── JournalShareModal.js             # Share card studio (Polaroid, Collage, Photostrip, Paper)
 │   ├── MoviePreviewCard.js              # Borderless 2:3 movie/series poster card
 │   ├── NotebookFormModal.js             # 2-step notebook creation & customization modal
@@ -243,8 +231,7 @@ myApp/
 │   └── SwipeableEventRow.js             # Swipe-to-delete wrapper for planner events
 ├── constants/
 │   ├── colors.js                        # Shared color palette (#F6F4F0, charcoal, taupe, accents)
-│   ├── moods.js                         # Mood definitions
-│   └── mockData.js                      # Reference sample data
+│   └── moods.js                         # Mood definitions
 ├── database/
 │   └── db.js                            # SQLite connection, migrations & CRUD operations
 ├── utils/

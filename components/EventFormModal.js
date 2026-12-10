@@ -975,40 +975,7 @@ const styles = StyleSheet.create({
     fontFamily: 'System',
     marginTop: 2,
   },
-  buttonRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 20,
-  },
-  cancelBtn: {
-    flex: 1,
-    paddingVertical: 13,
-    borderRadius: 24,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E5EA',
-    alignItems: 'center',
-  },
-  cancelText: {
-    fontSize: 14,
-    color: '#6E6E73',
-    fontFamily: 'System',
-    fontWeight: '600',
-  },
-  saveBtn: {
-    flex: 1,
-    paddingVertical: 13,
-    borderRadius: 24,
-    backgroundColor: '#1C1C1E',
-    alignItems: 'center',
-  },
   saveBtnDisabled: {
     opacity: 0.6,
-  },
-  saveText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    fontFamily: 'System',
   },
 });

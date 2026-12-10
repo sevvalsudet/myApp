@@ -923,35 +923,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontFamily: 'System',
   },
-  filterStrip: {
-    marginBottom: 14,
-  },
-  filterChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    marginRight: 8,
-  },
-  filterChipActive: {
-    backgroundColor: Colors.background,
-    borderColor: Colors.text,
-    borderWidth: 1.2,
-  },
-  filterChipText: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    fontFamily: 'System',
-  },
-  filterChipTextActive: {
-    color: Colors.text,
-    fontWeight: '700',
-  },
   calendarCard: {
     backgroundColor: Colors.background,
     paddingVertical: 6,
@@ -1154,20 +1125,6 @@ const styles = StyleSheet.create({
     fontFamily: 'System',
     fontWeight: '600',
   },
-  reminderBadge: {
-    fontSize: 10,
-    color: Colors.primary,
-    fontFamily: 'System',
-    backgroundColor: Colors.accentPill,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 4,
-  },
-  nbDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 2,
-  },
   nbChipText: {
     fontSize: 12,
     color: '#8E8E93',
@@ -1189,19 +1146,6 @@ const styles = StyleSheet.create({
     fontFamily: 'System',
     marginTop: 3,
     lineHeight: 18,
-  },
-  eventActions: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
-  },
-  actionBtn: {
-    padding: 4,
-  },
-  actionDeleteIcon: {
-    fontSize: 14,
-    color: Colors.danger,
-    fontWeight: '700',
   },
   undoToast: {
     position: 'absolute',

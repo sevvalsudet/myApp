@@ -1800,24 +1800,6 @@ const styles = StyleSheet.create({
   toolIconBtnFilled: {
     backgroundColor: '#EBE5D9',
   },
-  toolSymbol: {
-    fontSize: 18,
-    color: '#4A433E',
-  },
-  toolQuoteSymbol: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#4A433E',
-    lineHeight: 24,
-  },
-  toolSymbolActive: {
-    color: '#7A6B62',
-  },
-  toolFaceSymbol: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#4A433E',
-  },
   dotIndicator: {
     position: 'absolute',
     bottom: 4,

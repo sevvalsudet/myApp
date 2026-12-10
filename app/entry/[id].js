@@ -8,7 +8,6 @@ import {
   Pressable,
   Alert,
   Image,
-  Share,
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';

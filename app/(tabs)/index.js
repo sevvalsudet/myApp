@@ -826,11 +826,6 @@ const styles = StyleSheet.create({
   heroTitleCol: {
     flex: 1,
   },
-  heroRightActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
   settingsBtn: {
     width: 38,
     height: 38,
@@ -841,26 +836,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(69, 56, 49, 0.08)',
     marginTop: 2,
-  },
-  careCircleBtnActive: {
-    borderColor: '#B5D2FF',
-    backgroundColor: '#F4F8FF',
-  },
-  careCircleSparkle: {
-    fontSize: 17,
-    color: '#007AFF',
-  },
-  minimalSummaryRow: {
-    marginTop: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  minimalSummaryText: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: Colors.textSecondary,
-    fontFamily: 'System',
   },
   heroSection: {
     alignItems: 'flex-start',
@@ -1094,11 +1069,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 10,
   },
-  sectionHeaderRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
   sectionAddEventPill: {
     backgroundColor: '#ff4245',
     paddingHorizontal: 10,
@@ -1133,12 +1103,6 @@ const styles = StyleSheet.create({
     color: '#636366',
     fontFamily: 'System',
     letterSpacing: 0.1,
-  },
-  sectionLink: {
-    fontSize: 12,
-    color: '#6E6E73',
-    fontFamily: 'System',
-    fontWeight: '600',
   },
   morePlansLinkRow: {
     paddingVertical: 6,
@@ -1364,52 +1328,6 @@ const styles = StyleSheet.create({
   undoBtnText: {
     color: Colors.danger,
     fontSize: 12,
-    fontWeight: '700',
-    fontFamily: 'System',
-  },
-  stickyBottomBar: {
-    position: 'absolute',
-    left: 20,
-    right: 20,
-    bottom: 14,
-    flexDirection: 'row',
-    gap: 10,
-  },
-  quickPrimaryBtn: {
-    flex: 1,
-    backgroundColor: Colors.primary,
-    paddingVertical: 14,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: Colors.primaryDark,
-    shadowOpacity: 0.14,
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  quickPrimaryText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
-    fontFamily: 'System',
-  },
-  quickSecondaryBtn: {
-    flex: 1,
-    backgroundColor: '#ff4245',
-    paddingVertical: 14,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#ff4245',
-    shadowOpacity: 0.16,
-    shadowOffset: { width: 0, height: 3 },
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  quickSecondaryText: {
-    color: '#FFFFFF',
-    fontSize: 13,
     fontWeight: '700',
     fontFamily: 'System',
   },

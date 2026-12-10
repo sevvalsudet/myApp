@@ -9,7 +9,6 @@ import {
   Modal,
   TextInput,
   Alert,
-  Share,
   Animated,
   Easing,
   useWindowDimensions,
@@ -1088,89 +1087,6 @@ const styles = StyleSheet.create({
     backgroundColor: JOURNAL_SURFACE,
     borderRadius: 16,
     padding: 20,
-  },
-  calHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-  calNavBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: JOURNAL_BG,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  calTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: JOURNAL_TEXT,
-    fontFamily: 'System',
-  },
-  calWeekRow: {
-    flexDirection: 'row',
-    marginBottom: 6,
-  },
-  calWeekText: {
-    width: '14.2857%',
-    textAlign: 'center',
-    fontSize: 11,
-    color: JOURNAL_MUTED,
-    fontFamily: 'System',
-  },
-  calGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  calCell: {
-    width: '14.2857%',
-    height: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 10,
-  },
-  calCellSelected: {
-    backgroundColor: JOURNAL_TAUPE,
-  },
-  calCellText: {
-    fontSize: 13,
-    color: JOURNAL_TEXT,
-    fontFamily: 'System',
-  },
-  calCellTextSelected: {
-    color: '#FAF7F0',
-    fontWeight: '700',
-  },
-  calDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    marginTop: 2,
-    backgroundColor: 'transparent',
-  },
-  calDotActive: {
-    backgroundColor: '#8B8177',
-  },
-  calDotOnSelected: {
-    backgroundColor: '#FAF7F0',
-  },
-  calFooterRow: {
-    marginTop: 14,
-    alignItems: 'center',
-  },
-  calClearBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: JOURNAL_BG,
-  },
-  calClearText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: JOURNAL_TAUPE,
-    fontFamily: 'System',
   },
   filterTitle: {
     fontSize: 13,

@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Text, StyleSheet, Platform, View } from 'react-native';
+import { StyleSheet, Platform } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../constants/colors';
 
@@ -118,15 +118,5 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontFamily: 'System',
     marginTop: 2,
-  },
-  tabIcon: {
-    fontSize: 22,
-    color: Colors.textMuted,
-    lineHeight: 24,
-  },
-  activeTabIcon: {
-    color: Colors.primaryDark,
-    fontWeight: 'bold',
-    transform: [{ scale: 1.1 }],
   },
 });
