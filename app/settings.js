@@ -263,8 +263,8 @@ export default function SettingsScreen() {
 
           {/* Footer Version */}
           <View style={styles.footer}>
-            <Text style={styles.footerBrand}>Fragments</Text>
-            <Text style={styles.footerVersion}>Version 1.0.0 · Stored locally on device</Text>
+            <Text style={styles.footerBrand}>Planory</Text>
+            <Text style={styles.footerVersion}>Plan your days & Write your story. · v1.0.0</Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

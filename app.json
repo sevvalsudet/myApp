@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Fragments",
+    "name": "Planory",
     "slug": "fragments",
     "scheme": "fragments",
     "version": "1.0.0",
@@ -25,7 +25,8 @@
       "expo-router",
       "expo-status-bar",
       "expo-sqlite",
-      "expo-audio"
+      "expo-audio",
+      "expo-sharing"
     ]
   }
 }

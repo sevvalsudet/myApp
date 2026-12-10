@@ -25,6 +25,7 @@ import {
 } from '../../database/db';
 import EmptyState from '../../components/EmptyState';
 import JournalArchiveGridModal from '../../components/JournalArchiveGridModal';
+import JournalShareModal from '../../components/JournalShareModal';
 import SongPreviewCard from '../../components/SongPreviewCard';
 import MoviePreviewCard from '../../components/MoviePreviewCard';
 import { parsePhotoUris } from '../../utils/fileUtils';
@@ -111,6 +112,7 @@ export default function JournalScreen() {
   const [notebooks, setNotebooks] = useState([]);
   const [selectedNotebookId, setSelectedNotebookId] = useState(null);
   const [filterModalVisible, setFilterModalVisible] = useState(false);
+  const [shareEntry, setShareEntry] = useState(null);
 
   useEffect(() => {
     if (paramNotebookId) {
@@ -248,19 +250,8 @@ export default function JournalScreen() {
     setDatePickerVisible(false);
   };
 
-  const handleShareEntry = async (entry) => {
-    try {
-      const hasTitle =
-        entry.title &&
-        entry.title.trim() !== '' &&
-        entry.title !== 'Untitled Fragment';
-      const header = hasTitle ? `${entry.title}\n\n` : '';
-      await Share.share({
-        message: `${header}${entry.content || ''}`,
-      });
-    } catch (error) {
-      console.error('Share failed:', error);
-    }
+  const handleShareEntry = (entry) => {
+    setShareEntry(entry);
   };
 
   const handleDeleteEntry = (entry) => {
@@ -691,6 +682,13 @@ export default function JournalScreen() {
           <Feather name="search" size={20} color={JOURNAL_TEXT} />
         </TouchableOpacity>
       </View>
+
+      {/* Full-Screen Journal Share Card Studio */}
+      <JournalShareModal
+        visible={Boolean(shareEntry)}
+        entry={shareEntry}
+        onClose={() => setShareEntry(null)}
+      />
 
       {/* Full-Screen Calendar Archive Grid View (All / Movie / Music) */}
       <JournalArchiveGridModal

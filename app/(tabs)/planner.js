@@ -66,6 +66,7 @@ export default function PlannerScreen() {
   const [eventModalVisible, setEventModalVisible] = useState(false);
   const [energyModalVisible, setEnergyModalVisible] = useState(false);
   const [plannerPickerVisible, setPlannerPickerVisible] = useState(false);
+  const [showCompleted, setShowCompleted] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null);
   const [appSettings, setAppSettings] = useState(() => getAppSettings());
 
@@ -160,11 +161,23 @@ export default function PlannerScreen() {
   }, [allEvents, selectedPlannerId]);
 
   const filteredUpcomingEvents = useMemo(() => {
-    if (!selectedPlannerId) return upcomingEvents;
-    return upcomingEvents.filter(
-      (ev) => String(ev.notebookId) === String(selectedPlannerId)
-    );
+    const base = !selectedPlannerId
+      ? upcomingEvents
+      : upcomingEvents.filter(
+          (ev) => String(ev.notebookId) === String(selectedPlannerId)
+        );
+    return base.filter((ev) => !ev.isCompleted);
   }, [upcomingEvents, selectedPlannerId]);
+
+  const filteredCompletedEvents = useMemo(() => {
+    return filteredAllEvents
+      .filter((ev) => Boolean(ev.isCompleted))
+      .sort((a, b) => {
+        const dCmp = (b.date || '').localeCompare(a.date || '');
+        if (dCmp !== 0) return dCmp;
+        return (b.time || '').localeCompare(a.time || '');
+      });
+  }, [filteredAllEvents]);
 
   // Group events by YYYY-MM-DD for calendar markers and selected-day list
   const eventsByDate = useMemo(() => {
@@ -518,6 +531,8 @@ export default function PlannerScreen() {
 
               const dayEvents = eventsByDate[cell.dateKey] || [];
               const hasEvents = dayEvents.length > 0;
+              const allDayCompleted =
+                hasEvents && dayEvents.every((e) => Boolean(e.isCompleted));
               const isSelected = selectedDateKey === cell.dateKey;
 
               return (
@@ -552,8 +567,10 @@ export default function PlannerScreen() {
                   <View
                     style={[
                       styles.eventDot,
-                      hasEvents && styles.eventDotVisible,
-                      hasEvents && cell.isToday && !isSelected && styles.eventDotToday,
+                      hasEvents &&
+                        (allDayCompleted
+                          ? styles.eventDotCompleted
+                          : styles.eventDotVisible),
                     ]}
                   />
                 </TouchableOpacity>
@@ -609,6 +626,32 @@ export default function PlannerScreen() {
             filteredUpcomingEvents.map((ev) => renderEventCard(ev, true))
           )}
         </View>
+
+        {/* Collapsible Completed Events Drawer */}
+        {filteredCompletedEvents.length > 0 && (
+          <View style={styles.sectionBlock}>
+            <TouchableOpacity
+              style={styles.completedHeaderBtn}
+              onPress={() => setShowCompleted((prev) => !prev)}
+              activeOpacity={0.7}
+            >
+              <View style={styles.completedHeaderLeft}>
+                <View style={styles.completedDot} />
+                <Text style={styles.sectionTitle}>
+                  completed ({filteredCompletedEvents.length})
+                </Text>
+              </View>
+              <Feather
+                name={showCompleted ? 'chevron-up' : 'chevron-down'}
+                size={16}
+                color="#8E8E93"
+              />
+            </TouchableOpacity>
+
+            {showCompleted &&
+              filteredCompletedEvents.map((ev) => renderEventCard(ev, true))}
+          </View>
+        )}
       </ScrollView>
 
       {/* Soft Bottom Fade into Tab Bar */}
@@ -1007,8 +1050,28 @@ const styles = StyleSheet.create({
   eventDotVisible: {
     backgroundColor: '#ff4245',
   },
-  eventDotToday: {
-    backgroundColor: '#ff4245',
+  eventDotCompleted: {
+    backgroundColor: '#34C759',
+  },
+  completedHeaderBtn: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+    paddingBottom: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderSubtle,
+  },
+  completedHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  completedDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#34C759',
   },
   sectionBlock: {
     marginBottom: 22,

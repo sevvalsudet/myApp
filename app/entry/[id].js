@@ -19,6 +19,7 @@ import { parsePhotoUris } from '../../utils/fileUtils';
 import { MONTH_NAMES } from '../../utils/dateUtils';
 import SongPreviewCard from '../../components/SongPreviewCard';
 import MoviePreviewCard from '../../components/MoviePreviewCard';
+import JournalShareModal from '../../components/JournalShareModal';
 
 const JOURNAL_BG = '#F6F2EA';
 const JOURNAL_SURFACE = '#FAF7F1';
@@ -69,6 +70,7 @@ export default function EntryDetailScreen() {
 
   const [entry, setEntry] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [shareModalVisible, setShareModalVisible] = useState(false);
 
   const loadEntry = useCallback((entryId) => {
     try {
@@ -98,20 +100,9 @@ export default function EntryDetailScreen() {
     });
   };
 
-  const handleShare = async () => {
+  const handleShare = () => {
     if (!entry) return;
-    try {
-      const hasTitle =
-        entry.title &&
-        entry.title.trim() !== '' &&
-        entry.title !== 'Untitled Fragment';
-      const prefix = hasTitle ? `${entry.title}\n\n` : '';
-      await Share.share({
-        message: `${prefix}${entry.content || ''}`,
-      });
-    } catch (error) {
-      console.error('Share failed:', error);
-    }
+    setShareModalVisible(true);
   };
 
   const handleDelete = () => {
@@ -361,6 +352,12 @@ export default function EntryDetailScreen() {
         </View>
         </Pressable>
       </ScrollView>
+
+      <JournalShareModal
+        visible={shareModalVisible}
+        entry={entry}
+        onClose={() => setShareModalVisible(false)}
+      />
     </SafeAreaView>
   );
 }
