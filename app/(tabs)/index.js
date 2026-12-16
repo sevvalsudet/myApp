@@ -102,6 +102,7 @@ export default function HomeScreen() {
   const [recentEntries, setRecentEntries] = useState([]);
   const [todayNotesCount, setTodayNotesCount] = useState(0);
   const [eventModalVisible, setEventModalVisible] = useState(false);
+  const [editingEvent, setEditingEvent] = useState(null);
 
   // Journal + Planner Care Suggestion state
   const [careSuggestion, setCareSuggestion] = useState(null);
@@ -377,7 +378,10 @@ export default function HomeScreen() {
 
           <TouchableOpacity
             style={styles.eventInfo}
-            onPress={() => router.push('/(tabs)/planner')}
+            onPress={() => {
+              setEditingEvent(ev);
+              setEventModalVisible(true);
+            }}
             activeOpacity={0.75}
           >
             <Text
@@ -597,7 +601,10 @@ export default function HomeScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.sectionAddEventPill}
-              onPress={() => setEventModalVisible(true)}
+              onPress={() => {
+                setEditingEvent(null);
+                setEventModalVisible(true);
+              }}
               activeOpacity={0.8}
             >
               <Text style={styles.sectionPillText}>+ add event</Text>
@@ -805,8 +812,12 @@ export default function HomeScreen() {
 
       <EventFormModal
         visible={eventModalVisible}
+        initialEvent={editingEvent}
         defaultDate={todayKey}
-        onClose={() => setEventModalVisible(false)}
+        onClose={() => {
+          setEventModalVisible(false);
+          setEditingEvent(null);
+        }}
         onSaved={loadHomeData}
       />
     </SafeAreaView>

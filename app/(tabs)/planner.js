@@ -67,6 +67,7 @@ export default function PlannerScreen() {
   const [energyModalVisible, setEnergyModalVisible] = useState(false);
   const [plannerPickerVisible, setPlannerPickerVisible] = useState(false);
   const [showCompleted, setShowCompleted] = useState(false);
+  const [showAllUpcoming, setShowAllUpcoming] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null);
   const [appSettings, setAppSettings] = useState(() => getAppSettings());
 
@@ -398,7 +399,7 @@ export default function PlannerScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <Animated.View
         style={{
           flex: 1,
@@ -632,7 +633,31 @@ export default function PlannerScreen() {
               </Text>
             </View>
           ) : (
-            filteredUpcomingEvents.map((ev) => renderEventCard(ev, true))
+            <>
+              {(showAllUpcoming
+                ? filteredUpcomingEvents
+                : filteredUpcomingEvents.slice(0, 4)
+              ).map((ev) => renderEventCard(ev, true))}
+
+              {filteredUpcomingEvents.length > 4 && (
+                <TouchableOpacity
+                  style={styles.showMoreUpcomingBtn}
+                  onPress={() => setShowAllUpcoming((prev) => !prev)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.showMoreUpcomingText}>
+                    {showAllUpcoming
+                      ? 'show less'
+                      : `show ${filteredUpcomingEvents.length - 4} more`}
+                  </Text>
+                  <Feather
+                    name={showAllUpcoming ? 'chevron-up' : 'chevron-down'}
+                    size={14}
+                    color="#6E6E73"
+                  />
+                </TouchableOpacity>
+              )}
+            </>
           )}
         </View>
 
@@ -663,8 +688,8 @@ export default function PlannerScreen() {
         )}
       </ScrollView>
 
-      {/* Soft Bottom Fade into Tab Bar */}
-      <BottomFadeOverlay />
+      {/* Subtle Bottom Fade into Tab Bar */}
+      <BottomFadeOverlay height={20} />
 
       {/* Undo Delete Toast */}
       {pendingDeleteEvent && (
@@ -794,7 +819,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 18,
     paddingTop: 10,
-    paddingBottom: 56,
+    paddingBottom: 72,
   },
   topHeader: {
     flexDirection: 'row',
@@ -1098,6 +1123,22 @@ const styles = StyleSheet.create({
   },
   eventCardDone: {
     backgroundColor: Colors.background,
+  },
+  showMoreUpcomingBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 9,
+    marginTop: 4,
+    borderRadius: 10,
+    backgroundColor: 'rgba(28, 28, 30, 0.04)',
+  },
+  showMoreUpcomingText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6E6E73',
+    fontFamily: 'System',
   },
   checkbox: {
     width: 20,
