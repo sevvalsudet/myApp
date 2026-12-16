@@ -19,7 +19,7 @@ export default function RootLayout() {
         screenOptions={{
           headerShown: false,
           contentStyle: {
-            backgroundColor: '#F7F4EB',
+            backgroundColor: '#F6F4F0',
           },
         }}
       >

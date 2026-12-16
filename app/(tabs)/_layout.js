@@ -14,6 +14,7 @@ export default function TabLayout() {
       screenOptions={{
         headerShown: false,
         animation: 'fade',
+        sceneStyle: { backgroundColor: Colors.background },
         tabBarActiveTintColor: Colors.primaryDark,
         tabBarInactiveTintColor: Colors.textMuted,
         tabBarStyle: styles.tabBar,
@@ -104,9 +105,9 @@ const styles = StyleSheet.create({
     shadowColor: Colors.background,
     shadowOffset: { width: 0, height: -2 },
     shadowRadius: 6,
-    height: Platform.OS === 'ios' ? 84 : 64,
-    paddingTop: 8,
-    paddingBottom: Platform.OS === 'ios' ? 24 : 10,
+    height: Platform.OS === 'ios' ? 78 : 62,
+    paddingTop: 6,
+    paddingBottom: Platform.OS === 'ios' ? 22 : 8,
   },
   journalTabBar: {
     backgroundColor: '#F6F2EA',

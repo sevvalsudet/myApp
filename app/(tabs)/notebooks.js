@@ -19,6 +19,7 @@ import {
 } from '../../database/db';
 import NotebookFormModal from '../../components/NotebookFormModal';
 import RealisticNotebookCover from '../../components/RealisticNotebookCover';
+import BottomFadeOverlay from '../../components/BottomFadeOverlay';
 
 const BOOK_WIDTH = 132;
 const BOOK_HEIGHT = 176;
@@ -274,7 +275,7 @@ export default function NotebooksScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -336,6 +337,9 @@ export default function NotebooksScreen() {
           </View>
         ))}
       </ScrollView>
+
+      {/* Subtle Bottom Fade into Tab Bar */}
+      <BottomFadeOverlay height={12} />
 
       <NotebookFormModal
         visible={modalVisible}

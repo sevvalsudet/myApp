@@ -448,10 +448,11 @@ export default function HomeScreen() {
 
             <TouchableOpacity
               style={styles.settingsBtn}
-              activeOpacity={0.7}
+              activeOpacity={0.6}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               onPress={() => router.push('/settings')}
             >
-              <Feather name="settings" size={18} color="#1C1C1E" />
+              <Feather name="settings" size={19} color="#6E6E73" />
             </TouchableOpacity>
           </View>
 
@@ -791,8 +792,8 @@ export default function HomeScreen() {
         </View>
       </ScrollView>
 
-      {/* Soft Bottom Fade into Tab Bar */}
-      <BottomFadeOverlay />
+      {/* Subtle Bottom Fade into Tab Bar */}
+      <BottomFadeOverlay height={20} />
 
       {/* Undo Delete Toast */}
       {pendingDeleteEvent && (
@@ -831,8 +832,11 @@ const styles = StyleSheet.create({
   },
   scrollView: {
     flex: 1,
+    backgroundColor: Colors.background,
   },
   scrollContent: {
+    flexGrow: 1,
+    backgroundColor: Colors.background,
     paddingHorizontal: 20,
     paddingBottom: 52,
   },
@@ -847,14 +851,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   settingsBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#FFFFFF',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(69, 56, 49, 0.08)',
     marginTop: 2,
   },
   heroSection: {
@@ -1210,19 +1212,21 @@ const styles = StyleSheet.create({
   journalCarouselContent: {
     paddingHorizontal: 20,
     gap: 12,
-    paddingBottom: 4,
+    paddingTop: 6,
+    paddingBottom: 18,
   },
   journalMemoryCard: {
     width: 158,
-    height: 256,
+    height: 262,
     backgroundColor: '#FAF7F1',
     borderRadius: 16,
     padding: 9,
+    paddingBottom: 12,
     justifyContent: 'flex-start',
     shadowColor: '#2C2724',
-    shadowOpacity: 0.045,
-    shadowOffset: { width: 0, height: 3 },
-    shadowRadius: 8,
+    shadowOpacity: 0.055,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 7,
     elevation: 2,
   },
   memoryCoverWrap: {

@@ -27,6 +27,7 @@ import JournalArchiveGridModal from '../../components/JournalArchiveGridModal';
 import JournalShareModal from '../../components/JournalShareModal';
 import SongPreviewCard from '../../components/SongPreviewCard';
 import MoviePreviewCard from '../../components/MoviePreviewCard';
+import BottomFadeOverlay from '../../components/BottomFadeOverlay';
 import { parsePhotoUris } from '../../utils/fileUtils';
 import {
   toLocalDateKey,
@@ -644,7 +645,10 @@ export default function JournalScreen() {
         )}
       </ScrollView>
 
-      {/* Clean Floating Bottom Actions (no blurry fade bands) */}
+      {/* Subtle Bottom Fade into Tab Bar */}
+      <BottomFadeOverlay color="246, 242, 234" height={18} />
+
+      {/* Clean Floating Bottom Actions */}
       <View style={styles.bottomFloatingRow} pointerEvents="box-none">
         <TouchableOpacity
           style={styles.newNoteButton}
@@ -986,16 +990,16 @@ const styles = StyleSheet.create({
     height: 220,
   },
   noteTitle: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
     color: JOURNAL_TEXT,
     fontFamily: 'Courier',
     marginBottom: 4,
   },
   noteContent: {
-    fontSize: 14,
+    fontSize: 13,
     color: JOURNAL_TEXT,
-    lineHeight: 22,
+    lineHeight: 20.5,
     fontFamily: 'Courier',
   },
   quoteBlock: {
@@ -1012,8 +1016,8 @@ const styles = StyleSheet.create({
   },
   quoteText: {
     flex: 1,
-    fontSize: 13,
-    lineHeight: 20,
+    fontSize: 12.5,
+    lineHeight: 19,
     color: '#5C5248',
     fontFamily: 'Courier',
     fontStyle: 'italic',
@@ -1032,6 +1036,7 @@ const styles = StyleSheet.create({
     left: 20,
     right: 20,
     bottom: 14,
+    zIndex: 20,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
