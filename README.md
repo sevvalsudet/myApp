@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/icon.png" alt="Planory App Icon" width="88" />
+</p>
+
 # Planory
 
 > Plan your days & Write your story.
@@ -57,7 +61,7 @@ Planory is built for busy young adults (ages 18 to 35), digital journaling and c
 ### Planner & Routines
 - **Monthly Calendar**: Marks today, selected days, days with pending events, and days where all events are completed.
 - **Relative Dates & Repeating Events**: Displays nearby dates as `Today`, `Tomorrow`, `In 2 days`, or `Yesterday`, and supports `Daily`, `Weekdays`, `Weekly`, and `Monthly` routines that auto-create the next occurrence when completed.
-- **Completed Drawer & Reminders**: Collapsible `completed` section, swipe-to-delete with Undo, and local notification reminders.
+- **Completed Drawer & Reminders**: Expandable upcoming list, collapsible `completed` section, optional time wheel picker, swipe-to-delete with Undo, and local notification reminders.
 
 ### Gemini AI Features
 - **Journal Prompts**: Suggests a writing question based on today's events, attached media, or time of day, with a refresh option that avoids repeating previous prompts.
@@ -93,7 +97,7 @@ Planory stores structured data in an on-device SQLite database (`fragments.db`) 
 | `name` | `TEXT NOT NULL` | Notebook title |
 | `coverColor` | `TEXT NOT NULL` | Hex cover color |
 | `type` | `TEXT NOT NULL` | `'journal'` or `'planner'` |
-| `coverDesign` | `TEXT NOT NULL` | Cover style (`minimal`, `lined`, `frame`, `grid`) |
+| `coverDesign` | `TEXT NOT NULL` | Cover style (`classic`, `plain`, `framed`, `ribbon`, `banded`, `spiral`, `minimal`, `tabbed`) |
 | `createdAt` | `TEXT NOT NULL` | ISO 8601 timestamp |
 
 ### `entries`
@@ -120,7 +124,7 @@ Planory stores structured data in an on-device SQLite database (`fragments.db`) 
 | `title` | `TEXT NOT NULL` | Event title |
 | `description` | `TEXT` | Optional notes |
 | `date` | `TEXT NOT NULL` | Local date key (`YYYY-MM-DD`) |
-| `time` | `TEXT NOT NULL` | 24-hour time (`HH:MM`) |
+| `time` | `TEXT NOT NULL` | Optional 24-hour time (`HH:MM`) or empty string |
 | `reminder` | `INTEGER NOT NULL` | `0` (off) or `1` (on) |
 | `notificationId` | `TEXT` | Expo Notifications ID |
 | `isCompleted` | `INTEGER NOT NULL` | `0` (pending) or `1` (completed) |
