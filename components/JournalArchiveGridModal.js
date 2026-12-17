@@ -462,9 +462,6 @@ export default function JournalArchiveGridModal({
                             }
                             resizeMode="cover"
                           />
-                          <Text style={styles.mediaTitle} numberOfLines={1}>
-                            {item.title}
-                          </Text>
                           <Text style={styles.mediaDate}>{shortLabel}</Text>
                         </TouchableOpacity>
                       );
@@ -666,17 +663,11 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: '#E9E3D8',
   },
-  mediaTitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: JOURNAL_TEXT,
-    fontFamily: 'System',
-    marginTop: 6,
-  },
   mediaDate: {
-    fontSize: 11,
+    fontSize: 10.5,
+    fontWeight: '500',
     color: JOURNAL_MUTED,
     fontFamily: 'System',
-    marginTop: 1,
+    marginTop: 5,
   },
 });
